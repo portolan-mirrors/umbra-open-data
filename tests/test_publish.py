@@ -236,10 +236,10 @@ else:
             "[default]\nregion = us-east-1\n\n"
             "[profile a-profile]\nregion = eu-west-1\n",
         )
-        os.environ["AWS_CONFIG_FILE"] = str(conf)
         saved = {k: os.environ.pop(k, None) for k in (
-            "AWS_PROFILE", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
+            "AWS_CONFIG_FILE", "AWS_PROFILE", "AWS_DEFAULT_PROFILE", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
             "AWS_SESSION_TOKEN", "AWS_REGION", "AWS_DEFAULT_REGION")}
+        os.environ["AWS_CONFIG_FILE"] = str(conf)
 
         named = aws_session({"profile": "a-profile", "region": "us-west-2"})
         check(named.profile_name == "a-profile", "profile reaches the session")
