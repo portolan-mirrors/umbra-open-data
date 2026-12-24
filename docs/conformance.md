@@ -29,7 +29,17 @@ means. Review the new rules before you raise the bounds.
 
 ## Accepted deviations
 
-None.
+None. The gate accepts no error-severity finding.
+
+## Expected warnings
+
+rashid reports these warnings on the full tree. They do not fail the gate.
+
+| Rule | Where | Why |
+|---|---|---|
+| PTL-AST-003 | every item asset | No `file:checksum`. The upstream ETags are multipart hashes, and hashing 386 TB of imagery is out of scope. `file:size` is set from the bucket listing. |
+| PTL-CAT-001 | month subcatalogs | A month holds tens to hundreds of collects. Grouping further, by day, would still leave more than twenty children in many folders and would not help a reader. |
+| PTL-VIZ-007 | `umbra-sar` | No overview COG. The collects are spots a few kilometres across, scattered worldwide, so a mosaic overview would be empty. The footprint PMTiles is the collection-level map. |
 
 <!--
 When you accept one, add a row and a section explaining it, like this:
