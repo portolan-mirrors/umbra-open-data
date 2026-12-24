@@ -102,7 +102,7 @@ latest rebuild. The counts below are from the first build. The scripts are in th
    or the same stem (one satellite cannot start two collects in the same second).
    A copy with no collect id, such as one read from SICD XML, joins the collect of
    the same satellite that started within one second; at the first build all five
-   SICD-only copies did. See
+   copies read from SICD XML did. See
    [Collects published more than once](#collects-published-more-than-once).
 5. `assemble.py` writes `items.parquet` in Hilbert order and writes the item JSON
    from the Parquet rows, so the two cannot differ. `footprints.py` tiles the map.

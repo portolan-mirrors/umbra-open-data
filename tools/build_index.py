@@ -461,6 +461,27 @@ def task_site(prefixes: list[str]) -> str | None:
     return None
 
 
+def fill_acquisition(props: dict, others: list[dict]) -> None:
+    """Fill acquisition-level gaps in the canonical copy's properties.
+
+    Product-level values (looks, resolution, processor version) come only
+    from the canonical copy, whose files the item links.
+    """
+    for other in others:
+        for k, v in other.items():
+            if k.startswith(ACQUISITION_PREFIXES) and props.get(k) is None and v is not None:
+                props[k] = v
+
+
+def collect_task_id(recs: list[dict]) -> str | None:
+    """The task id, preferring Umbra's JSON metadata over SICD XML.
+
+    The SICD XML's task_id parameter can hold the collect id instead.
+    """
+    ranked = sorted(recs, key=lambda r: r["meta"].get("source") in ("sicd-xml", "gec-bounds"))
+    return next((r["meta"]["task_id"] for r in ranked if r["meta"].get("task_id")), None)
+
+
 def group_copies(records: list[dict]) -> dict[str, list[dict]]:
     """Group per-copy records into collects, canonical copy first.
 
@@ -606,13 +627,7 @@ def main() -> None:
     for collect, recs in by_collect.items():
         canon = recs[0]
         meta = canon["meta"]
-        # fill acquisition-level gaps from the other copies; product-level
-        # values (looks, resolution, processor) come only from the canonical
-        # copy, whose files the item links
-        for other in recs[1:]:
-            for k, v in other["meta"]["props"].items():
-                if k.startswith(ACQUISITION_PREFIXES) and meta["props"].get(k) is None and v is not None:
-                    meta["props"][k] = v
+        fill_acquisition(meta["props"], [r["meta"]["props"] for r in recs[1:]])
         geom = footprint(meta["geometry"])
         stem = canon["stem"]
         item_id = stem if stems[stem] == 1 else f"{stem}_{collect.removeprefix('stem:')[:8]}"
@@ -645,8 +660,7 @@ def main() -> None:
             props["umbra:collect_id"] = None
         else:
             props["umbra:collect_id"] = collect
-        props["umbra:task_id"] = meta.get("task_id") or next(
-            (r["meta"].get("task_id") for r in recs if r["meta"].get("task_id")), None)
+        props["umbra:task_id"] = collect_task_id(recs)
         props["uod:site"] = site
         props["uod:location"] = location_of(canon["prefix"] + "/")
         props["uod:prefix"] = canon["prefix"]

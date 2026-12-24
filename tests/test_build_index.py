@@ -65,6 +65,24 @@ def test_canonical_prefers_gec_then_products() -> None:
     assert canon is rich, canon["prefix"]
 
 
+def test_fill_acquisition_only() -> None:
+    props = {"sar:instrument_mode": "SPOTLIGHT", "sar:looks_azimuth": 4}
+    bi.fill_acquisition(props, [{"view:azimuth": 12.0, "sar:instrument_mode": "STRIPMAP",
+                                 "sar:looks_azimuth": 1, "sar:resolution_range": 0.5,
+                                 "processing:version": "x", "sat:orbit_state": "ascending"}])
+    assert props == {"sar:instrument_mode": "SPOTLIGHT", "sar:looks_azimuth": 4,
+                     "view:azimuth": 12.0, "sat:orbit_state": "ascending"}, props
+
+
+def test_task_id_prefers_json_metadata() -> None:
+    sicd = rec("a", "2024-01-01-00-00-00_UMBRA-04", "c1", ["gec", "sicd", "cphd"])
+    sicd["meta"].update(source="sicd-xml", task_id="c1")
+    stac = rec("b", "2024-01-01-00-00-01_UMBRA-04", "c1", ["gec"])
+    stac["meta"].update(source="umbra-stac", task_id="t9")
+    assert bi.collect_task_id([sicd, stac]) == "t9"
+    assert bi.collect_task_id([sicd]) == "c1"
+
+
 def test_unusable_metadata() -> None:
     assert not bi.usable({"geometry": SQUARE, "start": None, "datetime": None})
     assert not bi.usable({"geometry": None, "start": T0})
