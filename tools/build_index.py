@@ -14,16 +14,17 @@ Method, in order:
 1. Group product files into copies. A copy is the set of files in one
    directory that share a collect stem, <YYYY-MM-DD-HH-MM-SS>_<UMBRA-NN>.
    Files outside this pattern are listed in the report as unindexed.
-2. Read each copy's own metadata. The first of these that the copy holds wins:
-   an Umbra STAC item (.stac.v2.json, _STAC-METADATA.json, <stem>.json), the
-   Umbra extended metadata (_METADATA.json), the processor summary (_MM.json).
-   A copy with none of them falls back to the publisher's static STAC tree
-   (stac/), matched on the asset hrefs, and then to the GEC GeoTIFF bounds.
-3. Group copies into collects by umbra collect id (the stem when a copy has no
-   id). A collect published in more than one place becomes one item. Its
-   canonical copy is the one with a GEC, then the most product files, then
-   sar-data/tasks/ before sar-data/task-data/ before open-data/, then the
-   lowest key. The other copies are listed in uod:alternate_prefixes.
+2. Read each copy's own metadata. The first usable one (a valid footprint and
+   a time) wins: an Umbra STAC item (.stac.v2.json, _STAC-METADATA.json,
+   <stem>.json), the Umbra extended metadata (_METADATA.json), the processor
+   summary (_MM.json), the SICD XML at the end of the SICD NITF (one ranged
+   read), then the GEC GeoTIFF bounds. The static STAC tree is never a source.
+   A failed remote read fails the build.
+3. Group copies into collects: copies that share an Umbra collect id or a
+   stem are one collect (transitively). Its canonical copy is the one with a
+   GEC, then the most product files, then sar-data/tasks/ before
+   sar-data/task-data/ before open-data/, then the lowest key. The other
+   copies are listed in uod:alternate_prefixes.
 4. Cross-check against the static STAC tree: every stac/ item is matched to a
    collect by asset href, or by platform and start time within 5 seconds.
 
