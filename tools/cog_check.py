@@ -28,24 +28,29 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--per-stratum", type=int, default=4)
     args = parser.parse_args()
+    # one population per (asset, year, bucket area), so every nonempty
+    # stratum of each asset is sampled
     strata = defaultdict(list)
     with open(ITEMS_NDJSON) as fh:
         for line in fh:
             it = json.loads(line)
             p = it["properties"]
-            strata[(p["datetime"][:4], p["uod:location"])].append(it)
+            for name in ("gec", "csi"):
+                if name in it["assets"]:
+                    strata[(name, p["datetime"][:4], p["uod:location"])].append(it)
     rng = random.Random(164)
     results = []
     for stratum in sorted(strata):
+        name = stratum[0]
         for it in rng.sample(strata[stratum], min(args.per_stratum, len(strata[stratum]))):
-            for name in ("gec", "csi"):
-                asset = it["assets"].get(name)
-                if not asset:
-                    continue
-                valid, errors, warnings = cog_validate("/vsicurl/" + asset["href"], quiet=True)
-                results.append({"item": it["id"], "asset": name, "stratum": list(stratum),
-                                "valid": valid, "errors": errors, "warnings": warnings})
-                print(f"{'ok  ' if valid else 'FAIL'} {name:4} {it['id']} {errors or ''}", flush=True)
+            href = it["assets"][name]["href"]
+            try:
+                valid, errors, warnings = cog_validate("/vsicurl/" + href, quiet=True)
+            except Exception as exc:  # unreadable or deleted file: record it, go on
+                valid, errors, warnings = False, [f"unreadable: {exc}"], []
+            results.append({"item": it["id"], "asset": name, "stratum": list(stratum[1:]),
+                            "valid": valid, "errors": errors, "warnings": warnings})
+            print(f"{'ok  ' if valid else 'FAIL'} {name:4} {it['id']} {errors or ''}", flush=True)
     out = WORK / "items" / "cog-check.json"
     out.write_text(json.dumps(results, indent=1))
     for name in ("gec", "csi"):

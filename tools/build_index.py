@@ -110,6 +110,7 @@ ASSET_INFO = {
                           "Processor quality and geometry summary that Umbra ships with a few collects."),
 }
 ASSET_ORDER = list(ASSET_INFO)
+SUFFIX_RANK = {suffix: i for i, suffix in enumerate(SUFFIX_ASSET)}
 
 LOCATION_RANK = {"sar-data/tasks": 0, "sar-data/task-data": 1, "open-data": 2}
 STAC_MATCH_SECONDS = 5
@@ -270,7 +271,14 @@ def read_json(key: str) -> dict | None:
         return None
 
 
+def usable(meta: dict | None) -> bool:
+    """A metadata candidate needs a valid footprint and an acquisition time."""
+    return bool(meta) and footprint(meta.get("geometry")) is not None and bool(
+        meta.get("start") or meta.get("datetime"))
+
+
 def copy_metadata(files: dict[str, dict]) -> dict | None:
+    """The first usable metadata among the copy's own sidecar files."""
     for asset in ("umbra-stac", "metadata", "processor-summary"):
         row = files.get(asset)
         if not row:
@@ -278,12 +286,18 @@ def copy_metadata(files: dict[str, dict]) -> dict | None:
         doc = read_json(row["key"])
         if doc is None:
             continue
-        if doc.get("type") == "Feature":
-            return from_umbra_stac(doc)
-        if "collects" in doc:
-            return from_umbra_metadata(doc)
-        if "qa" in doc:
-            return from_processor_summary(doc)
+        meta = None
+        try:
+            if doc.get("type") == "Feature":
+                meta = from_umbra_stac(doc)
+            elif "collects" in doc:
+                meta = from_umbra_metadata(doc)
+            elif "qa" in doc:
+                meta = from_processor_summary(doc)
+        except (KeyError, TypeError, ValueError, IndexError):
+            meta = None
+        if usable(meta):
+            return meta
     return None
 
 
@@ -351,22 +365,27 @@ def sicd_metadata(key: str) -> dict | None:
     }
 
 
-def stac_tree_items() -> list[dict]:
-    """Every item in the publisher's static STAC tree, linked or not."""
+def stac_tree_items(listed: set[str]) -> list[dict]:
+    """Every item in the publisher's static STAC tree, linked or not.
+
+    Only keys in the current listing count, so a stale cached file of an
+    object deleted upstream is ignored.
+    """
     items = []
-    for dirpath, _dirs, names in os.walk(META / STAC_PREFIX):
-        for name in names:
-            doc = read_json(os.path.relpath(os.path.join(dirpath, name), META))
-            if doc and doc.get("type") == "Feature":
-                doc["_key"] = os.path.relpath(os.path.join(dirpath, name), META)
-                items.append(doc)
+    for key in sorted(k for k in listed if k.startswith(STAC_PREFIX) and k.endswith(".json")):
+        doc = read_json(key)
+        if doc and doc.get("type") == "Feature":
+            doc["_key"] = key
+            items.append(doc)
     return items
 
 
-def stac_tree_reachable() -> set[str]:
+def stac_tree_reachable(listed: set[str]) -> set[str]:
     seen: set[str] = set()
 
     def walk(key: str) -> None:
+        if key not in listed:
+            return
         doc = read_json(key)
         if doc is None:
             return
@@ -393,76 +412,24 @@ def href_key(value: str) -> str | None:
     return None
 
 
-def main() -> None:
-    listing = pq.read_table(LISTING).to_pylist()
-    report: dict = {"unindexed_files": [], "skipped_copies": []}
+def task_site(prefixes: list[str]) -> str | None:
+    """The sar-data/tasks/ folder path of a collect, without stem and task uuid dirs."""
+    for prefix in prefixes:
+        if prefix.startswith("sar-data/tasks/"):
+            parts = prefix.removeprefix("sar-data/tasks/").split("/")
+            if parts and STEM_RE.match(parts[-1]):
+                parts = parts[:-1]
+            while parts and len(parts[-1].strip()) == 36 and parts[-1].strip().count("-") == 4:
+                parts = parts[:-1]
+            return "/".join(p.strip() for p in parts) or None
+    return None
 
-    # 1. copies
-    copies: dict[tuple[str, str], dict[str, dict]] = defaultdict(dict)
-    for row in listing:
-        key = row["key"]
-        if not key.startswith(DATA_PREFIXES):
-            continue
-        if row["size"] == 0 and key.endswith("/"):
-            continue
-        directory, name = key.rsplit("/", 1)
-        match = STEM_RE.match(name)
-        asset = SUFFIX_ASSET.get(match.group(3)) if match else None
-        if asset is None:
-            report["unindexed_files"].append({"key": key, "size": row["size"]})
-            continue
-        stem = f"{match.group(1)}_{match.group(2).upper()}"
-        files = copies[(directory, stem)]
-        if asset in files:
-            # e.g. "<stem>.tif" beside "<stem>_GEC.tif": keep the first by key order
-            report["unindexed_files"].append(
-                {"key": key, "size": row["size"], "reason": f"second {asset} file in one copy"})
-            continue
-        files[asset] = row
 
-    # publisher's STAC tree, indexed by the copy its hrefs name
-    tree = stac_tree_items()
-    reachable = stac_tree_reachable()
-    tree_by_copy: dict[tuple[str, str], dict] = {}
-    for doc in tree:
-        for asset in doc.get("assets", {}).values():
-            key = href_key(asset.get("href", ""))
-            if key and "/" in key:
-                directory, name = key.rsplit("/", 1)
-                match = STEM_RE.match(name)
-                if match:
-                    stem = f"{match.group(1)}_{match.group(2).upper()}"
-                    tree_by_copy.setdefault((directory, stem), doc)
-                    doc.setdefault("_copy", (directory, stem))
+def group_copies(records: list[dict]) -> dict[str, list[dict]]:
+    """Group per-copy records into collects, canonical copy first.
 
-    # 2. per-copy metadata
-    records = []
-    for (directory, stem), files in copies.items():
-        data_assets = [a for a in files if ASSET_INFO[a][1] != ["metadata"]]
-        if not data_assets:
-            report["skipped_copies"].append(
-                {"prefix": directory, "stem": stem, "reason": "metadata only, no product files",
-                 "files": sorted(r["key"].rsplit("/", 1)[1] for r in files.values())})
-            continue
-        meta = copy_metadata(files)
-        if meta is None and (directory, stem) in tree_by_copy:
-            meta = from_umbra_stac(tree_by_copy[(directory, stem)])
-            meta["source"] = "stac-tree"
-        if meta is None and "sicd" in files:
-            meta = sicd_metadata(files["sicd"]["key"])
-        if meta is None and "gec" in files:
-            geom = gec_bounds(files["gec"]["key"])
-            start = datetime.strptime(stem[:19], "%Y-%m-%d-%H-%M-%S").replace(tzinfo=timezone.utc)
-            meta = {"source": "gec-bounds", "collect_id": None, "task_id": None,
-                    "geometry": geom, "start": start, "end": None, "datetime": start, "props": {}}
-        if meta is None or footprint(meta.get("geometry")) is None:
-            report["skipped_copies"].append(
-                {"prefix": directory, "stem": stem, "reason": "no footprint in any source",
-                 "files": sorted(r["key"].rsplit("/", 1)[1] for r in files.values())})
-            continue
-        records.append({"prefix": directory, "stem": stem, "files": files, "meta": meta})
-
-    # 3. collects
+    Keyed by the Umbra collect id, or "stem:<stem>" when no copy has one.
+    """
     # Copies are one collect when they share an Umbra collect id, or when they
     # share a stem: one satellite cannot start two collects in the same second.
     parent = list(range(len(records)))
@@ -488,13 +455,91 @@ def main() -> None:
 
     def rank(rec: dict):
         loc = location_of(rec["prefix"] + "/")
-        return ("gec" not in rec["files"], -len(rec["files"]), LOCATION_RANK[loc], rec["prefix"])
+        products = [a for a in rec["files"] if ASSET_INFO[a][1] != ["metadata"]]
+        return ("gec" not in rec["files"], -len(products), -len(rec["files"]),
+                LOCATION_RANK[loc], rec["prefix"])
 
     by_collect: dict[str, list[dict]] = {}
     for recs in groups.values():
         recs.sort(key=rank)
         ids = [r["meta"]["collect_id"] for r in recs if r["meta"]["collect_id"]]
         by_collect[ids[0] if ids else "stem:" + recs[0]["stem"]] = recs
+    return by_collect
+
+
+def main() -> None:
+    listing = pq.read_table(LISTING).to_pylist()
+    report: dict = {"unindexed_files": [], "skipped_copies": []}
+
+    # 1. copies
+    copies: dict[tuple[str, str], dict[str, dict]] = defaultdict(dict)
+    for row in listing:
+        key = row["key"]
+        if not key.startswith(DATA_PREFIXES):
+            continue
+        if row["size"] == 0 and key.endswith("/"):
+            continue
+        directory, name = key.rsplit("/", 1)
+        match = STEM_RE.match(name)
+        asset = SUFFIX_ASSET.get(match.group(3)) if match else None
+        if asset is None:
+            report["unindexed_files"].append({"key": key, "size": row["size"]})
+            continue
+        stem = f"{match.group(1)}_{match.group(2).upper()}"
+        files = copies[(directory, stem)]
+        row = dict(row, _pref=SUFFIX_RANK[match.group(3)])
+        if asset in files:
+            # e.g. "<stem>.tif" beside "<stem>_GEC.tif": keep the preferred suffix
+            keep, drop = sorted([files[asset], row], key=lambda r: r["_pref"])
+            files[asset] = keep
+            report["unindexed_files"].append(
+                {"key": drop["key"], "size": drop["size"], "reason": f"second {asset} file in one copy"})
+            continue
+        files[asset] = row
+
+    # publisher's STAC tree, indexed by the copy its hrefs name
+    listed = {row["key"] for row in listing}
+    tree = stac_tree_items(listed)
+    reachable = stac_tree_reachable(listed)
+    for doc in tree:
+        doc["_copies"] = set()
+        for asset in doc.get("assets", {}).values():
+            key = href_key(asset.get("href", ""))
+            if key and "/" in key:
+                directory, name = key.rsplit("/", 1)
+                match = STEM_RE.match(name)
+                if match:
+                    doc["_copies"].add((directory, f"{match.group(1)}_{match.group(2).upper()}"))
+
+    # 2. per-copy metadata
+    records = []
+    for (directory, stem), files in copies.items():
+        data_assets = [a for a in files if ASSET_INFO[a][1] != ["metadata"]]
+        if not data_assets:
+            report["skipped_copies"].append(
+                {"prefix": directory, "stem": stem, "reason": "metadata only, no product files",
+                 "files": sorted(r["key"].rsplit("/", 1)[1] for r in files.values())})
+            continue
+        stem_time = datetime.strptime(stem[:19], "%Y-%m-%d-%H-%M-%S").replace(tzinfo=timezone.utc)
+        meta = copy_metadata(files)
+        if meta is None and "sicd" in files:
+            meta = sicd_metadata(files["sicd"]["key"])
+            if meta and not (meta.get("start") or meta.get("datetime")):
+                meta["start"] = meta["datetime"] = stem_time
+            meta = meta if usable(meta) else None
+        if meta is None and "gec" in files:
+            geom = gec_bounds(files["gec"]["key"])
+            meta = {"source": "gec-bounds", "collect_id": None, "task_id": None,
+                    "geometry": geom, "start": stem_time, "end": None, "datetime": stem_time, "props": {}}
+        if not usable(meta):
+            report["skipped_copies"].append(
+                {"prefix": directory, "stem": stem, "reason": "no footprint in any source",
+                 "files": sorted(r["key"].rsplit("/", 1)[1] for r in files.values())})
+            continue
+        records.append({"prefix": directory, "stem": stem, "files": files, "meta": meta})
+
+    # 3. collects
+    by_collect = group_copies(records)
     stems = Counter(recs[0]["stem"] for recs in by_collect.values())
 
     items = []
@@ -515,17 +560,7 @@ def main() -> None:
         end = meta["end"]
         if end is not None and start is not None and end < start:
             end = None
-        site = None
-        for rec in recs:
-            if rec["prefix"].startswith("sar-data/tasks/"):
-                parts = rec["prefix"].removeprefix("sar-data/tasks/").split("/")
-                # drop the trailing <stem> directory and the task uuid directory
-                if parts and STEM_RE.match(parts[-1]):
-                    parts = parts[:-1]
-                if parts and len(parts[-1].strip()) == 36 and parts[-1].strip().count("-") == 4:
-                    parts = parts[:-1]
-                site = "/".join(p.strip() for p in parts) or None
-                break
+        site = task_site([r["prefix"] for r in recs])
         props = {
             "datetime": iso(start),
             "start_datetime": iso(start),
@@ -535,7 +570,7 @@ def main() -> None:
             "instruments": ["sar"],
         }
         props.update({k: v for k, v in meta["props"].items() if v is not None})
-        props["sar:product_type"] = "GEC"
+        props["sar:product_type"] = "GEC" if "gec" in canon["files"] else "SICD"
         props.setdefault("sar:frequency_band", "X")
         if props.get("sar:polarizations") is None:
             props.pop("sar:polarizations", None)
@@ -592,12 +627,10 @@ def main() -> None:
 
     # 4. cross-check against the static STAC tree
     by_platform_time: dict[str, list[tuple[datetime, str]]] = defaultdict(list)
-    item_by_copy = {}
+    indexed_copies = {(r["prefix"], r["stem"]) for r in records}
     for it in items:
         p = it["properties"]
         by_platform_time[p["platform"]].append((parse_time(p["start_datetime"]), it["id"]))
-        for prefix in [p["uod:prefix"], *p["uod:alternate_prefixes"]]:
-            item_by_copy[prefix] = it["id"]
     tree_stats = Counter()
     unmatched_tree = []
     for doc in tree:
@@ -608,7 +641,7 @@ def main() -> None:
         if not any(hrefs):
             tree_stats[f"{year} items with only empty asset hrefs"] += 1
         matched = None
-        if "_copy" in doc and doc["_copy"][0] in item_by_copy:
+        if doc["_copies"] & indexed_copies:
             matched = "href"
         else:
             p = doc.get("properties", {})
