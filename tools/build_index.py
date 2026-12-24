@@ -274,9 +274,20 @@ def read_json(key: str) -> dict | None:
 
 
 def usable(meta: dict | None) -> bool:
-    """A metadata candidate needs a valid footprint and an acquisition time."""
+    """A metadata candidate needs a valid footprint and an acquisition time.
+
+    Also normalizes the identifiers in place: a collect or task id that is not
+    a non-empty string becomes None (the copy then groups by stem), and a
+    non-string instrument mode is dropped.
+    """
     if not meta or not (meta.get("start") or meta.get("datetime")):
         return False
+    for field in ("collect_id", "task_id"):
+        value = meta.get(field)
+        meta[field] = value.strip() if isinstance(value, str) and value.strip() else None
+    props = meta.setdefault("props", {})
+    if not isinstance(props.get("sar:instrument_mode"), (str, type(None))):
+        props.pop("sar:instrument_mode")
     try:
         return footprint(meta.get("geometry")) is not None
     except Exception:  # malformed geometry: shapely or a missing key

@@ -61,6 +61,10 @@ def test_unusable_metadata() -> None:
     assert not bi.usable({"geometry": None, "start": T0})
     assert bi.usable({"geometry": SQUARE, "start": T0})
     assert not bi.usable({"geometry": {"type": "Polygon"}, "start": T0})
+    odd = {"geometry": SQUARE, "start": T0, "collect_id": ["x"], "task_id": " ",
+           "props": {"sar:instrument_mode": ["SPOTLIGHT"]}}
+    assert bi.usable(odd) and odd["collect_id"] is None and odd["task_id"] is None
+    assert "sar:instrument_mode" not in odd["props"]
     assert bi.stem_time("2024-02-30-12-00-00_UMBRA-04") is None
     assert bi.stem_time("2024-02-03-12-00-00_UMBRA-04") == datetime(2024, 2, 3, 12, tzinfo=timezone.utc)
 
