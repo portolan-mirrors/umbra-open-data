@@ -105,8 +105,7 @@
       "X"
     ],
     "sar:product_type": [
-      "GEC",
-      "SICD"
+      "GEC"
     ],
     "sar:polarizations": [
       "HH",
@@ -289,13 +288,13 @@
       "rel": "child",
       "href": "./2023/catalog.json",
       "type": "application/json",
-      "title": "2023 (3,221 collects)"
+      "title": "2023 (3,220 collects)"
     },
     {
       "rel": "child",
       "href": "./2024/catalog.json",
       "type": "application/json",
-      "title": "2024 (4,130 collects)"
+      "title": "2024 (4,126 collects)"
     },
     {
       "rel": "child",
@@ -448,5 +447,5 @@
       "description": "Every collect as a point, colored by year (the default style), over the Esri World Light Gray Canvas basemap."
     }
   },
-  "updated": "2026-12-24T17:30:27Z"
+  "updated": "2026-12-24T17:42:32Z"
 }

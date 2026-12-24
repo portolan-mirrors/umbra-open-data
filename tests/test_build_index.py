@@ -20,7 +20,8 @@ T0 = datetime(2024, 1, 1, tzinfo=timezone.utc)
 
 def rec(prefix, stem, cid, assets):
     files = {a: {"key": f"{prefix}/{stem}_{a}", "size": 1} for a in assets}
-    meta = {"collect_id": cid, "geometry": SQUARE, "start": T0, "datetime": T0, "props": {}}
+    t = bi.stem_time(stem)
+    meta = {"collect_id": cid, "geometry": SQUARE, "start": t, "datetime": t, "props": {}}
     return {"prefix": prefix, "stem": stem, "files": files, "meta": meta}
 
 
@@ -38,6 +39,14 @@ def test_same_stem_different_ids_and_transitive() -> None:
     d = rec("open-data/w", "2024-01-01-00-00-03_UMBRA-04", None, ["sicd"])
     groups = bi.group_copies([a, b, c, d])
     assert len(groups) == 1 and len(next(iter(groups.values()))) == 4
+
+
+def test_no_id_joins_same_start() -> None:
+    a = rec("sar-data/tasks/x", "2024-01-01-00-00-01_UMBRA-04", "c1", ["gec"])
+    b = rec("sar-data/tasks/y", "2024-01-01-00-00-02_UMBRA-04", None, ["sicd"])
+    c = rec("sar-data/tasks/z", "2024-01-01-00-00-02_UMBRA-05", None, ["sicd"])
+    groups = bi.group_copies([a, b, c])
+    assert len(groups["c1"]) == 2 and len(groups) == 2
 
 
 def test_distinct_collects_stay_apart() -> None:

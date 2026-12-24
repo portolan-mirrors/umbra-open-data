@@ -38,12 +38,12 @@ The result at the latest rebuild:
 
 | year | collects |
 |---:|---:|
-| 2023 | 3,221 |
-| 2024 | 4,130 |
+| 2023 | 3,220 |
+| 2024 | 4,126 |
 | 2025 | 3,722 |
 | 2026 | 711 |
 
-6,268 of the 11,784 collects are published in more than one bucket folder and are one item each here.
+6,273 of the 11,779 collects are published in more than one bucket folder and are one item each here.
 <!-- assemble:counts:end -->
 
 ## Assets on each item
@@ -54,7 +54,7 @@ An item has only the assets its collect has in the bucket.
 
 | Key | Product | Media type | Roles |
 |---|---|---|---|
-| `gec` | Geo-Ellipsoid Corrected (GEC) GeoTIFF, the "detected" amplitude image. Every item but one has one. | `image/tiff; application=geotiff; profile=cloud-optimized` | `data` |
+| `gec` | Geo-Ellipsoid Corrected (GEC) GeoTIFF, the "detected" amplitude image. Every item had one at the first build. | `image/tiff; application=geotiff; profile=cloud-optimized` | `data` |
 | `sicd` | Sensor Independent Complex Data, in NITF | `application/vnd.nitf` | `data` |
 | `sidd` | Sensor Independent Derived Data, in NITF | `application/vnd.nitf` | `data` |
 | `cphd` | Compensated Phase History Data, "the least processed form of data Umbra provides" | `application/octet-stream` | `data` |
@@ -99,7 +99,10 @@ latest rebuild. The counts below are from the first build. The scripts are in th
    the SICD XML at the end of the SICD file with one ranged request: the image
    corners, the collect start and duration, the radar mode and the side of track.
 4. It then merges copies into one item when they carry the same Umbra collect id
-   or the same stem (one satellite cannot start two collects in the same second). See
+   or the same stem (one satellite cannot start two collects in the same second).
+   A copy with no collect id, such as one read from SICD XML, joins the collect of
+   the same satellite that started within one second; at the first build all five
+   SICD-only copies did. See
    [Collects published more than once](#collects-published-more-than-once).
 5. `assemble.py` writes `items.parquet` in Hilbert order and writes the item JSON
    from the Parquet rows, so the two cannot differ. `footprints.py` tiles the map.
@@ -141,10 +144,6 @@ link, but it builds its items from the bucket.
 
 ### What is not indexed
 
-At the first build: the one item with no GEC, `2023-07-14-02-27-37_UMBRA-04` under
-`sar-data/tasks/ad hoc/Interference/`, has only a SICD in the bucket. It is indexed
-from that SICD's XML.
-
 - 86 folders hold only a STAC JSON and no product (for example under
   `sar-data/tasks/Bingham Copper Mine/`). Their collects are indexed from their
   other copy where one exists.
@@ -161,8 +160,10 @@ Each build writes a report that lists every skipped file (`work/items/build-repo
   `binary/octet-stream`. Browser clients that need the file size from a ranged
   response may not get it.
 - Metadata depth varies by copy. Umbra's extended metadata has no
-  `view:azimuth`, no looks and no processor version; an item built from it gets
-  them only when another copy of the collect has an Umbra STAC item. Its
+  `view:azimuth`, no looks and no processor version. An item built from it takes
+  acquisition fields (`view:*`, `sat:*`, look direction, polarization, mode) from
+  another copy's Umbra STAC item where one exists, but never product fields such
+  as looks, resolution or processor version, which describe other files. Its
   `sar:resolution_range` and `sar:resolution_azimuth` are Umbra's
   `maxGroundResolution`. Items built from Umbra's STAC item use its own
   `sar:resolution_*` values. `uod:metadata_source` says which applies.

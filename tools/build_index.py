@@ -119,6 +119,11 @@ SUFFIX_RANK = {suffix: i for i, suffix in enumerate(SUFFIX_ASSET)}
 LOCATION_RANK = {"sar-data/tasks": 0, "sar-data/task-data": 1, "open-data": 2}
 STAC_MATCH_SECONDS = 5
 MAX_COLLECT_SECONDS = 600
+# a copy with no collect id joins a collect of the same satellite whose
+# start time is this close: copies of one collect share the start time
+SAME_START_SECONDS = 1.0
+ACQUISITION_PREFIXES = ("view:", "sat:", "sar:observation_direction", "sar:polarizations",
+                        "sar:instrument_mode", "sar:frequency_band")
 # Remote reads (SICD tails, GEC headers) that failed during this build. A
 # transient failure must fail the build, not silently drop a collect.
 FETCH_FAILURES: list[str] = []
@@ -480,6 +485,25 @@ def group_copies(records: list[dict]) -> dict[str, list[dict]]:
                 parent[find(i)] = find(first_by[key])
             else:
                 first_by[key] = i
+    # A copy with no collect id (built from SICD XML or GEC bounds) and a
+    # different stem joins the collect of the same satellite that started at
+    # the same time.
+    def start_of(rec):
+        return rec["meta"].get("start") or rec["meta"].get("datetime")
+
+    by_platform: dict[str, list[tuple]] = defaultdict(list)
+    for i, rec in enumerate(records):
+        if rec["meta"]["collect_id"] and start_of(rec):
+            by_platform[rec["stem"].rsplit("_", 1)[1]].append((start_of(rec), i))
+    for i, rec in enumerate(records):
+        if rec["meta"]["collect_id"] or not start_of(rec):
+            continue
+        near = [(abs((t - start_of(rec)).total_seconds()), j)
+                for t, j in by_platform.get(rec["stem"].rsplit("_", 1)[1], [])]
+        near = [x for x in near if x[0] <= SAME_START_SECONDS]
+        if near:
+            parent[find(i)] = find(min(near)[1])
+
     groups: dict[int, list[dict]] = defaultdict(list)
     for i, rec in enumerate(records):
         groups[find(i)].append(rec)
@@ -582,10 +606,12 @@ def main() -> None:
     for collect, recs in by_collect.items():
         canon = recs[0]
         meta = canon["meta"]
-        # fill metadata gaps from the other copies
+        # fill acquisition-level gaps from the other copies; product-level
+        # values (looks, resolution, processor) come only from the canonical
+        # copy, whose files the item links
         for other in recs[1:]:
             for k, v in other["meta"]["props"].items():
-                if meta["props"].get(k) is None and v is not None:
+                if k.startswith(ACQUISITION_PREFIXES) and meta["props"].get(k) is None and v is not None:
                     meta["props"][k] = v
         geom = footprint(meta["geometry"])
         stem = canon["stem"]

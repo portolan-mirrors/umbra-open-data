@@ -63,14 +63,14 @@ STAC fields come from Umbra's own metadata. `uod:` fields are this mirror's.
 | `sar:polarizations`, `sar:frequency_band`, `sar:center_frequency` | Polarization (`VV` or `HH` in this build), band (`X`) and centre frequency in GHz. |
 | `sar:observation_direction`, `sat:orbit_state` | `left`/`right`, `ascending`/`descending`, lower-cased from Umbra's values. |
 | `view:incidence_angle`, `view:azimuth` | Degrees. `view:azimuth` only where Umbra's STAC item gives it. |
-| `umbra:collect_id` | Umbra's collect UUID. Unique per item where present. Null for the five items built from SICD XML (`uod:metadata_source` = `sicd-xml`). |
+| `umbra:collect_id` | Umbra's collect UUID. Unique per item where present. Null only when no copy of the collect carries one; none was null at the first build. |
 | `umbra:task_id` | Umbra's tasking request UUID. Several collects can share one. |
 | `umbra:product_sku`, `umbra:scene_size` | From Umbra's extended metadata, for example `UMB-SPOTLIGHT-50-1` and `5x5_KM`. |
 | `uod:site` | Folder name under `sar-data/tasks/`, for example `Panama Canal, Panama` or `ad hoc/Berlin_Germany`. Null for collects only under `sar-data/task-data/` or `open-data/`. |
 | `uod:location` | Which bucket area the asset hrefs point into: `sar-data/tasks`, `sar-data/task-data` or `open-data`. |
 | `uod:prefix`, `uod:alternate_prefixes`, `uod:copies` | The folder the assets come from, the other folders that hold the same collect, and how many folders that is. |
 | `uod:alternate_collect_ids` | Other Umbra collect ids on copies merged because they share the stem. Null on all but one item. |
-| `uod:metadata_source` | Which file the item was built from: `umbra-stac`, `metadata`, `processor-summary` or `sicd-xml`. The seven `processor-summary` and `sicd-xml` items have no `sar:polarizations`, so they do not declare the SAR extension. |
+| `uod:metadata_source` | Which file the item was built from: `umbra-stac`, `metadata`, `processor-summary` or `sicd-xml`. Items built from `processor-summary` or `sicd-xml` can lack `sar:polarizations`, and then do not declare the SAR extension. |
 
 Asset keys are `gec`, `sicd`, `sidd`, `cphd`, `csi`, `csi-sidd`, `di-gif`,
 `metadata`, `umbra-stac` and `processor-summary`. Each has `href`, `type`, `roles`
@@ -106,8 +106,8 @@ turn one into an `s3://` key, because many folder names contain spaces and comma
   `umbra-stac`, it is the value in Umbra's STAC item. Compare resolutions within one
   source.
 - **`sar:product_type` names the primary product present**: `GEC` where the item
-  has a GEC, else `SICD`. One item (`2023-07-14-02-27-37_UMBRA-04`) has no GEC.
-  Check that `assets.gec` is not null before you use its href.
+  has a GEC, else `SICD`, `SIDD` or `CPHD`. Every item had a GEC at the first
+  build, but check that `assets.gec` is not null before you use its href.
 - **Some collects are near the poles or near the antimeridian.** See `extent` in
   `collection.json`. Check `bbox` before you assume a footprint does not cross it.
 - **`uod:site` is a folder name, not a place name.** Some are test sets, for
