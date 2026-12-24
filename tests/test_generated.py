@@ -46,11 +46,14 @@ def main() -> int:
     ):
         style = json.loads((COLL / "styles" / name).read_text())
         for layer in style["layers"]:
-            for value in layer.get("paint", {}).values():
-                if isinstance(value, list) and value[:2] == ["match", ["get", field]]:
-                    got = set(value[2:-1:2])
-                    if got != want:
-                        errors.append(f"styles/{name} {layer['id']}: legend {sorted(got)} != data {sorted(want)}")
+            color = next((k for k in layer.get("paint", {}) if k.endswith("-color")), None)
+            value = layer["paint"].get(color) if color else None
+            if not (isinstance(value, list) and value[:2] == ["match", ["get", field]]):
+                errors.append(f"styles/{name} {layer['id']}: {color} is not a match on {field}")
+                continue
+            got = set(value[2:-1:2])
+            if got != want:
+                errors.append(f"styles/{name} {layer['id']}: legend {sorted(got)} != data {sorted(want)}")
     for e in errors[:20]:
         print(f"error  {e}")
     if errors:
