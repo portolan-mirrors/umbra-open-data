@@ -1,7 +1,7 @@
 # Agent guide: Umbra SAR collects
 
 Every claim here is quoted from Umbra's documentation or measured from the data.
-Every query below was run against the published item index.
+Every query below was run against the published data (the item index, and in one case the footprint GeoParquet).
 
 ## Start here: the item index
 
