@@ -75,7 +75,7 @@
       "interval": [
         [
           "2023-01-16T19:37:57.965Z",
-          "2048-09-30T16:43:47.199Z"
+          "2026-12-14T18:58:15.400Z"
         ]
       ]
     }
@@ -126,11 +126,11 @@
     },
     "sar:resolution_azimuth": {
       "minimum": 0.0239,
-      "maximum": 2.633
+      "maximum": 2.6331
     },
     "view:incidence_angle": {
       "minimum": 9.7901,
-      "maximum": 79.7553
+      "maximum": 79.7554
     },
     "uod:location": [
       "open-data",
@@ -448,5 +448,5 @@
       "description": "Every collect as a point, colored by year (the default style), over the Esri World Light Gray Canvas basemap."
     }
   },
-  "updated": "2026-12-24T17:11:49Z"
+  "updated": "2026-12-24T17:24:07Z"
 }

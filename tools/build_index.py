@@ -116,6 +116,7 @@ SUFFIX_RANK = {suffix: i for i, suffix in enumerate(SUFFIX_ASSET)}
 
 LOCATION_RANK = {"sar-data/tasks": 0, "sar-data/task-data": 1, "open-data": 2}
 STAC_MATCH_SECONDS = 5
+MAX_COLLECT_SECONDS = 600
 
 
 def parse_time(value: str | None) -> datetime | None:
@@ -570,6 +571,7 @@ def main() -> None:
     stems = Counter(recs[0]["stem"] for recs in by_collect.values())
 
     items = []
+    dropped_ends: list[str] = []
     dup_patterns = Counter()
     for collect, recs in by_collect.items():
         canon = recs[0]
@@ -585,8 +587,12 @@ def main() -> None:
         platform = "umbra-" + stem.rsplit("-", 1)[1]
         start = meta["start"] or meta["datetime"]
         end = meta["end"]
-        if end is not None and start is not None and end < start:
+        if end is not None and start is not None and (
+                end < start or (end - start).total_seconds() > MAX_COLLECT_SECONDS):
+            # Umbra's STAC end time is sometimes the task window, or corrupt
+            # (years in the 2040s); a collect lasts seconds to a minute
             end = None
+            dropped_ends.append(stem)
         site = task_site([r["prefix"] for r in recs])
         props = {
             "datetime": iso(start),
@@ -697,6 +703,7 @@ def main() -> None:
         "collects_with_asset": {a: sum(a in it["assets"] for it in items) for a in ASSET_ORDER},
         "collects_published_more_than_once": sum(1 for it in items if it["properties"]["uod:copies"] > 1),
         "duplicate_patterns": dict(dup_patterns),
+        "end_times_dropped": dropped_ends,
         "stac_tree": dict(sorted(tree_stats.items())),
         "stac_tree_unmatched": unmatched_tree,
     })
@@ -715,6 +722,7 @@ def main() -> None:
     summary["unindexed_files"] = len(report["unindexed_files"])
     summary["skipped_copies"] = len(report["skipped_copies"])
     summary["stac_tree_unmatched"] = len(unmatched_tree)
+    summary["end_times_dropped"] = len(dropped_ends)
     print(json.dumps(summary, indent=1))
 
 

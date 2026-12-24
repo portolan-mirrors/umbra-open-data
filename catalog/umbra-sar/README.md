@@ -15,7 +15,9 @@ collect's products in place in Umbra's bucket. Nothing is copied. Read the
 - **Items.** One per collect, in year subcatalogs (for example
   [2025](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/umbra-open-data/umbra-sar/2025/catalog.json))
   and month subcatalogs under them. The item id is the collect's file stem,
-  `<start YYYY-MM-DD-HH-MM-SS>_<UMBRA-NN>`, for example `2025-12-20-14-11-49_UMBRA-07`.
+  `<YYYY-MM-DD-HH-MM-SS>_<UMBRA-NN>`, for example `2025-12-20-14-11-49_UMBRA-07`.
+  The timestamp is Umbra's folder name, not the acquisition time, which is in
+  `datetime`.
 - **`items.parquet`.** The stac-geoparquet index of every item, one row per
   collect. Use it for queries. It is the same content as the item JSON.
 - **`footprints.pmtiles`.** The collect footprints (from zoom 6) and one point per
@@ -25,7 +27,7 @@ collect's products in place in Umbra's bucket. Nothing is copied. Read the
 Count the collects by year from the published index:
 
 ```sql
-SELECT year(datetime) AS year, count(*) AS collects
+SELECT year(datetime AT TIME ZONE 'UTC') AS year, count(*) AS collects
 FROM read_parquet('https://data.source.coop/portolan-mirrors/umbra-open-data/umbra-sar/items.parquet')
 GROUP BY 1
 ORDER BY 1;

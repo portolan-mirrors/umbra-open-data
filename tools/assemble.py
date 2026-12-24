@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import calendar
 import json
+import math
 import shutil
 import sys
 import urllib.request
@@ -192,7 +193,7 @@ def month_docs(year: str, ym: str, items: list[dict]) -> tuple[str, str]:
         "INSTALL spatial; LOAD spatial;",
         "SELECT id, datetime, \"sar:instrument_mode\", assets.gec.href AS gec",
         f"FROM read_parquet('{SQL_PARQUET}')",
-        f"WHERE strftime(datetime, '%Y-%m') = '{ym}'",
+        f"WHERE strftime(datetime AT TIME ZONE 'UTC', '%Y-%m') = '{ym}'",
         "ORDER BY datetime",
         "LIMIT 5;",
         "```",
@@ -228,9 +229,9 @@ def year_docs(year: str, months: dict[str, list[dict]]) -> tuple[str, str]:
         "collects. Read the collection's [agent guide](../AGENTS.md), and query `items.parquet`:",
         "",
         "```sql",
-        "SELECT strftime(datetime, '%Y-%m') AS month, count(*) AS collects",
+        "SELECT strftime(datetime AT TIME ZONE 'UTC', '%Y-%m') AS month, count(*) AS collects",
         f"FROM read_parquet('{SQL_PARQUET}')",
-        f"WHERE year(datetime) = {year}",
+        f"WHERE year(datetime AT TIME ZONE 'UTC') = {year}",
         "GROUP BY 1 ORDER BY 1;",
         "```",
         "",
@@ -363,7 +364,8 @@ def main() -> None:
 
     def span(field):
         vals = [r["properties"][field] for r in rows if r["properties"].get(field) is not None]
-        return {"minimum": round(min(vals), 4), "maximum": round(max(vals), 4)}
+        # rounded outward, so every item value falls inside the range
+        return {"minimum": math.floor(min(vals) * 1e4) / 1e4, "maximum": math.ceil(max(vals) * 1e4) / 1e4}
 
     coll["summaries"] = {
         "constellation": ["umbra"],
@@ -381,7 +383,7 @@ def main() -> None:
         "uod:location": values("uod:location"),
     }
     if not args.from_published and REPORT.exists():
-        # the sync time: when the bucket listing behind these items was read
+        # the time of the latest index rebuild
         coll["updated"] = json.loads(REPORT.read_text())["built"].replace("+00:00", "Z")
     years = sorted(by_month)
     year_style(years, coll)

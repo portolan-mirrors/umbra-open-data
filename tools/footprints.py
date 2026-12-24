@@ -35,7 +35,7 @@ POLYGON_MINZOOM = 6
 
 SELECT = """
 SELECT id,
-       year(datetime)::INTEGER AS year,
+       year(datetime AT TIME ZONE 'UTC')::INTEGER AS year,
        strftime(datetime AT TIME ZONE 'UTC', '%Y-%m-%dT%H:%M:%S.%gZ') AS start,
        "sar:instrument_mode" AS mode,
        platform,

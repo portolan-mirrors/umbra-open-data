@@ -25,7 +25,7 @@ Do not crawl the item JSON. Query the item index, which has one row per item and
 every item field:
 
 ```sql
-SELECT year(datetime) AS year, count(*) AS collects
+SELECT year(datetime AT TIME ZONE 'UTC') AS year, count(*) AS collects
 FROM read_parquet('https://data.source.coop/portolan-mirrors/umbra-open-data/umbra-sar/items.parquet')
 GROUP BY 1
 ORDER BY 1;

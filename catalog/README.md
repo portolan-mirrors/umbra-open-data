@@ -53,7 +53,7 @@ license.
 - Mirror host: Portolan Mirrors, contact nissim@radiant.earth. The STAC items, the
   item index, the footprint tiles and this documentation are built by the scripts in
   the [source repository](https://github.com/portolan-mirrors/umbra-open-data).
-  Each collection's `updated` field records when the bucket was last listed.
+  Each collection's `updated` field records the latest rebuild of the index.
 
 ## Access
 
@@ -61,7 +61,7 @@ Count the collects by year, straight from the published item index. DuckDB reads
 only the columns it needs over HTTPS:
 
 ```sql
-SELECT year(datetime) AS year, count(*) AS collects
+SELECT year(datetime AT TIME ZONE 'UTC') AS year, count(*) AS collects
 FROM read_parquet('https://data.source.coop/portolan-mirrors/umbra-open-data/umbra-sar/items.parquet')
 GROUP BY 1
 ORDER BY 1;

@@ -8,13 +8,13 @@ Every query below was run against the published item index.
 `https://data.source.coop/portolan-mirrors/umbra-open-data/umbra-sar/items.parquet`
 holds every item of this collection, one row per collect, in stac-geoparquet
 (GeoParquet 1.1, geometry in WGS 84 longitude and latitude, with a `bbox` covering
-column). It is Hilbert-sorted, so a spatial filter reads few row groups. Query it
+column). It is Hilbert-sorted, so neighbouring collects sit together in the file. Query it
 instead of walking the year and month subcatalogs.
 
 Collects by year:
 
 ```sql
-SELECT year(datetime) AS year, count(*) AS collects
+SELECT year(datetime AT TIME ZONE 'UTC') AS year, count(*) AS collects
 FROM read_parquet('https://data.source.coop/portolan-mirrors/umbra-open-data/umbra-sar/items.parquet')
 GROUP BY 1
 ORDER BY 1;
@@ -55,8 +55,8 @@ STAC fields come from Umbra's own metadata. `uod:` fields are this mirror's.
 
 | Column | Meaning |
 |---|---|
-| `id` | The collect's file stem, `<start>_<UMBRA-NN>`. Unique. |
-| `datetime`, `start_datetime`, `end_datetime` | The collect's start and end, UTC, to the millisecond. `datetime` equals `start_datetime`. |
+| `id` | The collect's file stem, `<YYYY-MM-DD-HH-MM-SS>_<UMBRA-NN>`. Unique. The timestamp in it is Umbra's file name, not the acquisition time: it can be seconds off, and a few stems carry years such as 2035. Use `datetime`. |
+| `datetime`, `start_datetime`, `end_datetime` | The collect's start and end, UTC, to the millisecond. `datetime` equals `start_datetime` and decides the year and month subcatalog. Where Umbra's end time is more than ten minutes after the start (a task window, not the collect, or a corrupt date), `end_datetime` equals the start. Extract dates in UTC (`datetime AT TIME ZONE 'UTC'`): DuckDB otherwise uses the session time zone. |
 | `platform` | The satellite, `umbra-04` to `umbra-12`, from the file name. |
 | `sar:instrument_mode` | `SPOTLIGHT` or `STRIPMAP`. |
 | `sar:resolution_range`, `sar:resolution_azimuth` | Resolution in metres. See the quirks. |
@@ -105,11 +105,12 @@ turn one into an `s3://` key, because many folder names contain spaces and comma
   `metadata`, `sar:resolution_*` is Umbra's `maxGroundResolution`. Where it is
   `umbra-stac`, it is the value in Umbra's STAC item. Compare resolutions within one
   source.
-- **`sar:product_type` is `GEC` on every item.** It names the primary asset. The
-  item also links the other products.
+- **`sar:product_type` names the primary product present**: `GEC` where the item
+  has a GEC, else `SICD`. One item (`2023-07-14-02-27-37_UMBRA-04`) has no GEC.
+  Check that `assets.gec` is not null before you use its href.
 - **Some collects are near the poles or on the antimeridian.** The collection
-  extent runs from about 79° S to 77° N. No footprint crosses the antimeridian in
-  this build.
+  extent runs from about 79° S to 77° N. No footprint crossed the antimeridian at
+  the first build.
 - **`uod:site` is a folder name, not a place name.** Some are test sets, for
   example `ship_detection_testdata`, which spans many places.
 
