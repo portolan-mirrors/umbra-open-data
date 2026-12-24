@@ -20,6 +20,10 @@ collect's products in place in Umbra's bucket. Nothing is copied. Read the
   `datetime`.
 - **`items.parquet`.** The stac-geoparquet index of every item, one row per
   collect. Use it for queries. It is the same content as the item JSON.
+- **`footprints.parquet`.** A small GeoParquet of the footprints with the map's
+  columns (`id`, `year`, `start`, `mode`, `platform`, `site`, `res_m`, `gec`),
+  Hilbert-sorted. It is the source of the tiles; query `items.parquet` for
+  anything else.
 - **`footprints.pmtiles`.** The collect footprints (from zoom 6) and one point per
   collect (every zoom), for the map in the data browser. Two styles: by year (the
   default) and by finest resolution.
@@ -155,6 +159,13 @@ Each build writes a report that lists every skipped file (`work/items/build-repo
 
 ## Known issues
 
+- rashid reports three expected warnings on this collection: PTL-AST-003 (no
+  `file:checksum` on item assets, see above), PTL-CAT-001 (a month subcatalog
+  holds more than 20 items; months are the grouping a reader browses by) and
+  PTL-VIZ-007 (no overview COG; the collects are scattered spots, so the
+  footprint tiles are the map). The
+  [conformance notes](https://github.com/portolan-mirrors/umbra-open-data/blob/main/docs/conformance.md)
+  give the reasons in full.
 - The bucket serves CORS, but its `Access-Control-Expose-Headers` lists only `ETag`
   and `x-amz-meta-custom-header`, not `Content-Range`, and it serves the files as
   `binary/octet-stream`. Browser clients that need the file size from a ranged

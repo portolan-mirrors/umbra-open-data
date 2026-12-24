@@ -49,6 +49,15 @@ SELECT count(*) AS collects, count(assets.gec) AS gec, count(assets.sicd) AS sic
 FROM read_parquet('https://data.source.coop/portolan-mirrors/umbra-open-data/umbra-sar/items.parquet');
 ```
 
+Map columns only, from the smaller footprint GeoParquet:
+
+```sql
+SELECT year, count(*) AS collects, round(min(res_m), 2) AS finest_m
+FROM read_parquet('https://data.source.coop/portolan-mirrors/umbra-open-data/umbra-sar/footprints.parquet')
+GROUP BY 1
+ORDER BY 1;
+```
+
 ## Columns
 
 STAC fields come from Umbra's own metadata. `uod:` fields are this mirror's.
