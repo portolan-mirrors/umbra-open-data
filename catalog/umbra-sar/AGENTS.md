@@ -52,10 +52,10 @@ FROM read_parquet('https://data.source.coop/portolan-mirrors/umbra-open-data/umb
 Map columns only, from the smaller footprint GeoParquet:
 
 ```sql
-SELECT year, count(*) AS collects, round(min(res_m), 2) AS finest_m
+SELECT year, mode, count(*) AS collects
 FROM read_parquet('https://data.source.coop/portolan-mirrors/umbra-open-data/umbra-sar/footprints.parquet')
-GROUP BY 1
-ORDER BY 1;
+GROUP BY 1, 2
+ORDER BY 1, 2;
 ```
 
 ## Columns
