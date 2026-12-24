@@ -362,8 +362,7 @@ def sicd_metadata(key: str) -> dict | None:
         with urllib.request.urlopen(req, timeout=60) as resp:
             tail = resp.read()
     except (OSError, http.client.HTTPException) as exc:  # incl. IncompleteRead
-        FETCH_FAILURES.append(f"{key}: {exc!r}")
-        print(f"warning: could not read the SICD tail of {key}: {exc}", file=sys.stderr)
+        FETCH_FAILURES.append(f"{key}: {exc!r}")  # reported at the end of the build
         return None
     i, j = tail.find(b"<SICD"), tail.find(b"</SICD>")
     if i < 0 or j < 0:
