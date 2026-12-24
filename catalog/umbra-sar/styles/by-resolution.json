@@ -2,13 +2,14 @@
   "version": 8,
   "name": "Umbra collects by finest resolution",
   "metadata": {
-    "portolan:collection": "umbra-sar"
+    "portolan:collection": "umbra-sar",
+    "description": "Colored by `res_m`, the finer of the item's `sar:resolution_range` and `sar:resolution_azimuth`: violet under 0.2 m, blue 0.2 to 0.4 m, green 0.4 to 0.75 m, orange 0.75 m and coarser, grey where the metadata gives no resolution."
   },
   "sources": {
     "collects": {
       "type": "vector",
       "url": "pmtiles://../footprints.pmtiles",
-      "attribution": "SAR data \u00a9 Umbra Lab, Inc. (CC BY 4.0)"
+      "attribution": "SAR data © Umbra Lab, Inc. (CC BY 4.0)"
     }
   },
   "layers": [

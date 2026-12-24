@@ -57,15 +57,9 @@ license.
 
 ## Access
 
-Count the collects by year, straight from the published item index. DuckDB reads
-only the columns it needs over HTTPS:
-
-```sql
-SELECT year(datetime AT TIME ZONE 'UTC') AS year, count(*) AS collects
-FROM read_parquet('https://data.source.coop/portolan-mirrors/umbra-open-data/umbra-sar/items.parquet')
-GROUP BY 1
-ORDER BY 1;
-```
-
-The [collection agent guide](umbra-sar/AGENTS.md) has queries for footprints,
+Query the item index,
+`https://data.source.coop/portolan-mirrors/umbra-open-data/umbra-sar/items.parquet`,
+with DuckDB over HTTPS; it reads only the columns it needs. The
+[collection README](umbra-sar/README.md#contents) counts the collects by year, and the
+[collection agent guide](umbra-sar/AGENTS.md) has queries for footprints,
 sites and asset URLs, and shows how to read a GEC image with GDAL.

@@ -7,7 +7,7 @@
   ],
   "id": "umbra-open-data",
   "title": "Umbra Open SAR Data",
-  "description": "Every collect in the Umbra Open Data Program bucket on AWS, from January 2023 on and synced daily, as one STAC collection with one item per collect and a stac-geoparquet item index. Umbra Space publishes X-band spotlight synthetic aperture radar (SAR) imagery at resolutions down to about 25 cm under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each item links the collect's GEC cloud-optimized GeoTIFF and its SICD, SIDD and CPHD products in place on AWS; this mirror copies no imagery. It covers the collects the publisher's own static STAC tree leaves out. Read the [agent guide](AGENTS.md) before querying.",
+  "description": "Every collect in the Umbra Open Data Program bucket on AWS, from January 2023 on and synced daily, as one STAC collection with one item per collect and a stac-geoparquet item index. Umbra Space publishes X-band spotlight synthetic aperture radar (SAR) imagery at resolutions finer than 20 cm on some collects, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each item links the collect's GEC cloud-optimized GeoTIFF and its SICD, SIDD and CPHD products in place on AWS; this mirror copies no imagery. It covers the collects the publisher's own static STAC tree leaves out. Read the [agent guide](AGENTS.md) before querying.",
   "links": [
     {
       "rel": "root",
@@ -42,6 +42,12 @@
       "href": "https://creativecommons.org/licenses/by/4.0/",
       "type": "text/html",
       "title": "Creative Commons Attribution 4.0 International"
+    },
+    {
+      "rel": "icon",
+      "href": "./_assets/logo.png",
+      "type": "image/png",
+      "title": "Portolan Mirrors logo"
     },
     {
       "rel": "alternate",
@@ -82,5 +88,5 @@
       ]
     }
   ],
-  "updated": "2026-12-24T17:24:07Z"
+  "updated": "2026-12-24T17:30:27Z"
 }

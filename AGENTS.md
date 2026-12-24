@@ -44,7 +44,9 @@ The imagery (about 386 TB) is never copied. Items link it in place.
 | Path | Tracked | Published | Made by |
 |---|---|---|---|
 | `catalog/catalog.json`, `catalog/**/README.md`, `catalog/**/AGENTS.md` at root and collection level | yes | yes | hand-written |
-| `catalog/umbra-sar/collection.json` | yes | yes | hand-written; `tools/assemble.py` owns `extent`, `summaries`, `updated`, the year `child` links and the navigation links |
+| `catalog/umbra-sar/collection.json` | yes | yes | hand-written; `tools/assemble.py` owns `extent`, `summaries`, `updated`, the year `child` links, the navigation links and the by-year style description |
+| `catalog/umbra-sar/README.md` | yes | yes | hand-written, except the block between the `assemble:counts` markers, which `tools/assemble.py` regenerates |
+| `catalog/umbra-sar/styles/by-year.json` | yes | yes | hand-written; `tools/assemble.py` owns the year color match and the description |
 | `catalog/umbra-sar/styles/*.json`, `catalog/umbra-sar/thumbnail.png` | yes | yes | hand-written styles; thumbnail from the `portolan-thumbnails` skill |
 | `catalog/umbra-sar/<YYYY>/...` (year and month subcatalogs, item JSON) | no (ignored) | yes | `tools/assemble.py` |
 | `catalog/umbra-sar/items.parquet` | no | yes | `tools/assemble.py` |
@@ -102,7 +104,9 @@ files (the metadata cache persists through `actions/cache`), rebuilds with
 `build_index.py`, `assemble.py` and `footprints.py`, runs `tests/run_all.py`, then
 publishes the catalog and, last, the new state listing. A second job commits the
 tracked files the rebuild rewrites (`catalog/catalog.json`,
-`catalog/umbra-sar/collection.json`, `catalog/umbra-sar/styles/by-year.json`). A
+`catalog/umbra-sar/collection.json`, `catalog/umbra-sar/README.md`,
+`catalog/umbra-sar/styles/by-year.json`). `check-docs.yml` runs every documented
+query against the published index weekly. A
 third opens or updates one "Scheduled sync failed" issue.
 
 Credentials: the job assumes the org-wide role

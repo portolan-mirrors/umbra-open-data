@@ -106,6 +106,7 @@ jobs:
           path: |
             catalog/catalog.json
             catalog/umbra-sar/collection.json
+            catalog/umbra-sar/README.md
             catalog/umbra-sar/styles/by-year.json
             work/sync/diff.json
           if-no-files-found: error
@@ -155,6 +156,7 @@ jobs:
           cp "$RUNNER_TEMP/tracked/catalog/catalog.json" catalog/catalog.json
           cp "$RUNNER_TEMP/tracked/catalog/umbra-sar/collection.json" catalog/umbra-sar/collection.json
           cp "$RUNNER_TEMP/tracked/catalog/umbra-sar/styles/by-year.json" catalog/umbra-sar/styles/by-year.json
+          cp "$RUNNER_TEMP/tracked/catalog/umbra-sar/README.md" catalog/umbra-sar/README.md
           if git diff --quiet -- catalog/; then
             echo "tracked metadata unchanged"
             exit 0
@@ -162,7 +164,7 @@ jobs:
           summary=$(python3 -c "import json; d = json.load(open('$RUNNER_TEMP/tracked/work/sync/diff.json')); print(f\"{d['added']} added, {d['changed']} changed, {d['removed']} removed objects\")")
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore(sync): rebuild from the Umbra bucket listing" -m "$summary" -- catalog/catalog.json catalog/umbra-sar/collection.json catalog/umbra-sar/styles/by-year.json
+          git commit -m "chore(sync): rebuild from the Umbra bucket listing" -m "$summary" -- catalog/catalog.json catalog/umbra-sar/collection.json catalog/umbra-sar/styles/by-year.json catalog/umbra-sar/README.md
           git push
 
   # One open issue per failure streak.

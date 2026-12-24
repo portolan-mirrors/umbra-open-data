@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Umbra collects by year",
   "metadata": {
-    "portolan:collection": "umbra-sar"
+    "portolan:collection": "umbra-sar",
+    "description": "Points, then footprints from zoom 6, colored by the year the collect started: blue 2023, green 2024, amber 2025, red 2026. Sites Umbra revisits show as stacked footprints of several colors."
   },
   "sources": {
     "collects": {

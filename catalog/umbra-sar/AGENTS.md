@@ -92,8 +92,8 @@ turn one into an `s3://` key, because many folder names contain spaces and comma
 
 ## Quirks that produce silently wrong answers
 
-- **Duplicates are already merged.** Many collects (6,268 at the first build) sit
-  in two or three bucket folders. Each is one row. Counting objects in the bucket, or rows in a listing of
+- **Duplicates are already merged.** Many collects sit in two or three bucket
+  folders (`uod:copies` > 1). Each is one row. Counting objects in the bucket, or rows in a listing of
   it, over-counts collects. `uod:alternate_prefixes` names the other copies.
 - **Copies can have different folder names.** The stems of two copies of one collect
   often differ by a second or two. Match copies on `umbra:collect_id`, never on the
@@ -108,9 +108,8 @@ turn one into an `s3://` key, because many folder names contain spaces and comma
 - **`sar:product_type` names the primary product present**: `GEC` where the item
   has a GEC, else `SICD`. One item (`2023-07-14-02-27-37_UMBRA-04`) has no GEC.
   Check that `assets.gec` is not null before you use its href.
-- **Some collects are near the poles or on the antimeridian.** The collection
-  extent runs from about 79° S to 77° N. No footprint crossed the antimeridian at
-  the first build.
+- **Some collects are near the poles or near the antimeridian.** See `extent` in
+  `collection.json`. Check `bbox` before you assume a footprint does not cross it.
 - **`uod:site` is a folder name, not a place name.** Some are test sets, for
   example `ship_detection_testdata`, which spans many places.
 

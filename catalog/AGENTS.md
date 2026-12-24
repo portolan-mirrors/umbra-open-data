@@ -21,17 +21,10 @@ requests and CORS to any origin.
 
 ## How to read it
 
-Do not crawl the item JSON. Query the item index, which has one row per item and
-every item field:
-
-```sql
-SELECT year(datetime AT TIME ZONE 'UTC') AS year, count(*) AS collects
-FROM read_parquet('https://data.source.coop/portolan-mirrors/umbra-open-data/umbra-sar/items.parquet')
-GROUP BY 1
-ORDER BY 1;
-```
-
-The [collection agent guide](umbra-sar/AGENTS.md) documents the columns, the
+Do not crawl the item JSON. Query the item index,
+`https://data.source.coop/portolan-mirrors/umbra-open-data/umbra-sar/items.parquet`,
+which has one row per item and every item field. The
+[collection agent guide](umbra-sar/AGENTS.md) has the queries and documents the columns, the
 asset keys, the duplicate rule, and the traps.
 
 ## Join keys
