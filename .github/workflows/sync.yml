@@ -1,0 +1,186 @@
+name: sync
+
+# Keep the mirror current with the Umbra Open Data bucket.
+#
+# Umbra adds tasked collects throughout the year, so this runs daily. The
+# change signal is a listing diff (tools/sync.py): about 104,000 objects,
+# listed anonymously in about a minute, compared with the listing the
+# published index was built from, which is kept in the bucket at
+# sync/listing.parquet. A day with no new or replaced object rebuilds and
+# publishes nothing.
+#
+# When something changed, the job rebuilds the index, runs the same gates as
+# CI on the full tree, publishes the catalog (publish.py uploads only files
+# whose bytes changed), then the sync state. A second job, with no cloud
+# credentials, commits the two tracked files the rebuild rewrites.
+
+on:
+  schedule:
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild and publish even if the listing is unchanged"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Detect and rebuild, but publish and commit nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One writer at a time: two syncs would interleave uploads of one index.
+concurrency:
+  group: catalog-write
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      changed: ${{ steps.detect.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "26"
+          package-manager-cache: false
+
+      - name: Install tooling
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet -r requirements.txt \
+            'geoparquet-io>=1.8,<2' 'rashid>=0.5.2,<0.6.0'
+          npm install --global stac-node-validator@2.0.0
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tippecanoe gdal-bin
+          tippecanoe --version
+          gpio --version
+
+      # The metadata cache (about 26,000 small JSON files) carries over
+      # between runs, so fetch_metadata.py downloads only new and replaced
+      # files. A cold cache costs a few minutes, not correctness.
+      - name: Restore the metadata cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            work/meta
+            work/meta-etags.json
+          key: umbra-meta-${{ github.run_id }}
+          restore-keys: umbra-meta-
+
+      - name: Detect changes and rebuild
+        id: detect
+        run: python tools/sync.py ${{ inputs.force && '--force' || '' }}
+
+      - name: Gate the rebuilt tree
+        if: steps.detect.outputs.changed == 'true'
+        run: python tests/run_all.py
+
+      - name: Assume the Source Cooperative write role
+        if: steps.detect.outputs.changed == 'true' && !inputs.dry_run
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        with:
+          role-to-assume: arn:aws:iam::939788573396:role/source-coop-portolan-mirrors
+          role-session-name: ${{ github.event.repository.name }}-${{ github.run_id }}
+          aws-region: us-west-2
+
+      # The catalog first, the state last: if the catalog upload fails the
+      # state stays behind it, and the next run retries.
+      - name: Publish
+        if: steps.detect.outputs.changed == 'true' && !inputs.dry_run
+        run: |
+          set -euo pipefail
+          python tools/publish.py --confirm
+          python tools/publish_state.py --confirm
+
+      - name: Probe the published catalog
+        if: steps.detect.outputs.changed == 'true' && !inputs.dry_run
+        run: |
+          set -euo pipefail
+          base=https://data.source.coop/portolan-mirrors/umbra-open-data
+          curl -sSf "$base/catalog.json" > /dev/null
+          python -c "
+          import duckdb
+          print(duckdb.sql(\"SELECT year(datetime AT TIME ZONE 'UTC') AS year, count(*) AS collects FROM read_parquet('$base/umbra-sar/items.parquet') GROUP BY 1 ORDER BY 1\"))"
+
+      - name: Keep the rebuilt tracked files
+        if: steps.detect.outputs.changed == 'true' && !inputs.dry_run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tracked-metadata
+          path: |
+            catalog/catalog.json
+            catalog/umbra-sar/collection.json
+            catalog/umbra-sar/styles/by-year.json
+            work/sync/diff.json
+          if-no-files-found: error
+
+  # Commits collection.json and catalog.json, which the rebuild rewrites
+  # (extent, summaries, updated, the year colors). No cloud credentials here. If this job
+  # fails after a publish, the bucket is ahead of git: CI's
+  # `assemble.py --from-published` diff then fails, and rerunning this job
+  # from the run page commits the saved files.
+  commit:
+    needs: sync
+    if: needs.sync.outputs.changed == 'true' && !inputs.dry_run
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tracked-metadata
+          path: ${{ runner.temp }}/tracked
+
+      - name: Commit
+        run: |
+          set -euo pipefail
+          cp "$RUNNER_TEMP/tracked/catalog/catalog.json" catalog/catalog.json
+          cp "$RUNNER_TEMP/tracked/catalog/umbra-sar/collection.json" catalog/umbra-sar/collection.json
+          cp "$RUNNER_TEMP/tracked/catalog/umbra-sar/styles/by-year.json" catalog/umbra-sar/styles/by-year.json
+          if git diff --quiet -- catalog/; then
+            echo "tracked metadata unchanged"
+            exit 0
+          fi
+          summary=$(python3 -c "import json; d = json.load(open('$RUNNER_TEMP/tracked/work/sync/diff.json')); print(f\"{d['added']} added, {d['changed']} changed, {d['removed']} removed objects\")")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(sync): rebuild from the Umbra bucket listing" -m "$summary" -- catalog/catalog.json catalog/umbra-sar/collection.json catalog/umbra-sar/styles/by-year.json
+          git push
+
+  # One open issue per failure streak.
+  report:
+    needs: [sync, commit]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the sync failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="Scheduled sync failed"
+          number=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --title "$title" --body "The scheduled sync failed: $RUN_URL. See AGENTS.md, Sync, for what to check."
+          fi

@@ -1,97 +1,48 @@
-# Portolan Catalog Template
+# Umbra Open SAR Data (Portolan mirror)
 
-A starting point for a [Portolan](https://www.portolan-sdi.org/) catalog whose
-metadata lives in git. Click **Use this template**, work through
-[SETUP.md](SETUP.md), and you have a repository whose CI validates every change
-before it publishes.
+[Open in data browser](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/umbra-open-data/catalog.json) · [Source repository](https://github.com/portolan-mirrors/umbra-open-data) · [Report a problem](https://github.com/portolan-mirrors/umbra-open-data/issues) · [Hosting repository](https://source.coop/portolan-mirrors/umbra-open-data)
 
-**`catalog/` is the published catalog.** Everything in it is published.
-Everything outside it never is. That boundary is the whole publish contract,
-and `tools/publish.py` has no flag or config key that widens it.
+This repository builds and publishes a [Portolan](https://www.portolan-sdi.org/)
+catalog of the [Umbra Open Data Program](https://umbra.space/open-data): one STAC
+item for each synthetic aperture radar collect in the public AWS bucket
+`s3://umbra-open-data-catalog`, from 2023 on and synced daily, plus a stac-geoparquet index of all
+of them. The items link Umbra's GEC, SICD, SIDD, CPHD and CSI files in place. No
+imagery is copied.
 
-## Three kinds of file
+- Published catalog: <https://data.source.coop/portolan-mirrors/umbra-open-data/catalog.json>
+- Item index: <https://data.source.coop/portolan-mirrors/umbra-open-data/umbra-sar/items.parquet>
+- Catalog documentation: [catalog/README.md](catalog/README.md) and
+  [catalog/umbra-sar/README.md](catalog/umbra-sar/README.md)
+- Tracking issue: [portolan-sdi/portolan-data#164](https://github.com/portolan-sdi/portolan-data/issues/164)
 
-| Kind | Where | Example |
-|---|---|---|
-| Tracked and published | inside `catalog/` | STAC JSON, `README.md`, `AGENTS.md`, thumbnails, logos |
-| Tracked, never published | outside `catalog/` | `tools/`, `tests/`, `docs/`, this README, `catalog.publish.yaml` |
-| Neither | gitignored | GeoParquet, COGs, PMTiles, credentials |
-
-The data lives in object storage next to the published metadata. The
-repository references it by URL and never stores it.
-
-## Layout
-
-| Path | What it is |
-|---|---|
-| `catalog/` | The published tree, synced 1:1 to object storage |
-| `catalog.publish.yaml` | Where it publishes, and under what public URL |
-| `tools/publish.py` | The sync. Dry run by default |
-| `tools/upload_data.py` | The data upload. Dry run by default |
-| `tests/` | The gates CI runs on every pull request |
-| `docs/conformance.md` | Any validator finding this catalog accepts, and why |
-| `SETUP.md` | The checklist. Delete it when you are done |
-
-## Publish
-
-```bash
-python3 tools/publish.py            # dry run: what would change
-python3 tools/publish.py --confirm  # upload; needs AWS credentials
+```sql
+-- collects by year, straight from the published index
+SELECT year(datetime AT TIME ZONE 'UTC') AS year, count(*) AS collects
+FROM read_parquet('https://data.source.coop/portolan-mirrors/umbra-open-data/umbra-sar/items.parquet')
+GROUP BY 1 ORDER BY 1;
 ```
 
-It never deletes. Removing a file from `catalog/` does not unpublish it, so
-delete the object yourself if that is what you meant.
+## How this mirror stays current
 
-## Upload the data
+A scheduled GitHub Actions workflow, [`sync.yml`](.github/workflows/sync.yml), runs
+daily. It lists Umbra's bucket (about 104,000 objects, about a minute, no
+credentials) and compares the listing on key, size and ETag with the one the
+published index was built from, which is stored in the mirror's bucket at
+`sync/listing.parquet`. If nothing was added, replaced or removed, the run ends
+there. Otherwise it fetches only the new and replaced metadata files, rebuilds the
+index, the subcatalogs and the footprint tiles, runs the same gates as a pull
+request, uploads only the files that changed, and commits the regenerated
+collection metadata. It writes to Source Cooperative through the portolan-mirrors
+org's IAM role over GitHub OIDC, with no stored secret. Details are in
+[AGENTS.md](AGENTS.md#sync-how-this-mirror-stays-current).
 
-The data is too large for git, so it lives outside `catalog/`.
-`tools/upload_data.py` carries it to the same bucket prefix. Set `data_dir` in
-`catalog.publish.yaml` to the directory that holds it.
+## License and contact
 
-```bash
-python3 tools/upload_data.py            # dry run: what would change
-python3 tools/upload_data.py --confirm  # upload; needs AWS credentials
-```
+The data is © Umbra Lab, Inc. under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit it as Umbra asks:
+"SAR data © [year] Umbra Lab, Inc. (Licensed under CC BY 4.0)".
 
-Both scripts share one set of rules. `upload_data.py` imports the sentinel
-guard, the content types, the change detection, and the upload pool from
-`publish.py`. It changes one thing, the directory it walks. Only the suffixes
-in its allow-list upload, so staged scratch files stay out of the bucket.
-
-## Test
-
-```bash
-python3 tests/run_all.py
-```
-
-| Gate | What it checks |
-|---|---|
-| `test_setup.py` | Template placeholders are all edited, or all untouched |
-| `test_links.py` | Every relative link and asset href resolves |
-| `test_publish.py` | Nothing outside `catalog/` can be uploaded |
-| `test_upload_data.py` | Only staged files with an allowed suffix upload |
-| `test_stac_valid.py` | Valid STAC 1.1.0 and declared extensions, via `stac-node-validator` |
-| `test_conformance.py` | Portolan conformance, via `rashid` |
-
-Both validator gates fail when their tools are absent. CI installs both.
-For local runs, install them first (Node.js 22.12.0 or newer is required):
-
-```bash
-python -m pip install 'rashid>=0.5.2,<0.6.0'
-npm install --global stac-node-validator@2.0.0
-```
-
-## What this template does not decide
-
-How a published catalog points back at the repository that maintains it. Three
-encodings are in use across real catalogs and none is standardized, so this
-template ships none of them rather than freezing one in by default. The
-tradeoffs are in
-[portolan-spec#145](https://github.com/portolan-sdi/portolan-spec/issues/145)
-and in the
-[git-backed catalogs guidance](https://github.com/portolan-sdi/portolan-spec/blob/main/specs/best-practices/git-backed-catalogs.md).
-
-## License
-
-Apache-2.0, covering the tooling in this repository. The data you catalog
-carries its own license, which belongs in `catalog/README.md`.
+[AGENTS.md](AGENTS.md) explains how the catalog is built, what is tracked, and how
+it publishes. Report a problem with the metadata in the
+[issue tracker](https://github.com/portolan-mirrors/umbra-open-data/issues), or
+contact nissim@radiant.earth.

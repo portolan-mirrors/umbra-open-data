@@ -1,74 +1,125 @@
-<!-- ops-sync:begin — synced from portolan-sdi/portolan-ops. Edit there, not here. -->
-# Portolan agent norms
+# Umbra Open SAR Data: git-backed Portolan mirror
 
-All agents MUST read this document before starting work, with no exceptions, ever. (Claude Code does not read `AGENTS.md` but imports this file via a one-line `CLAUDE.md`.) Most of this content is synced downstream from `portolan-ops`. Put repo-specific instructions in `AGENTS.md`, never in `CLAUDE.md`, which the sync overwrites.
+The metadata of a Portolan catalog of every collect in the Umbra Open Data
+Program bucket (`s3://umbra-open-data-catalog`, `us-west-2`), published to
+Source Cooperative at `s3://portolan-mirrors/umbra-open-data` and served at
+<https://data.source.coop/portolan-mirrors/umbra-open-data/catalog.json>.
+Tracking issue: [portolan-data#164](https://github.com/portolan-sdi/portolan-data/issues/164).
+Contact: nissim@radiant.earth.
 
-## Ground rules
+The imagery (about 386 TB) is never copied. Items link it in place.
 
-Before you start work, read [norms/repos.md](https://github.com/portolan-sdi/portolan-ops/blob/main/norms/repos.md). Also read each norm the task touches: [norms/ci.md](https://github.com/portolan-sdi/portolan-ops/blob/main/norms/ci.md) for a workflow or CI change, [norms/prose.md](https://github.com/portolan-sdi/portolan-ops/blob/main/norms/prose.md) for prose you publish, and [norms/docs.md](https://github.com/portolan-sdi/portolan-ops/blob/main/norms/docs.md) for docs. The [policies](https://github.com/portolan-sdi/portolan-ops/blob/main/policies/) cover contribution, conduct, AI use, and security. Read the policy a task touches. Report a vulnerability as [SECURITY.md](https://github.com/portolan-sdi/portolan-ops/blob/main/policies/SECURITY.md) says.
+## What is tracked and what is generated
 
-The [portolan-spec](https://github.com/portolan-sdi/portolan-spec) repo is the absolute ground truth for the Portolan spec. All other tools are downstream of it.
+| Path | Tracked | Published | Made by |
+|---|---|---|---|
+| `catalog/catalog.json`, `catalog/**/README.md`, `catalog/**/AGENTS.md` at root and collection level | yes | yes | hand-written |
+| `catalog/umbra-sar/collection.json` | yes | yes | hand-written; `tools/assemble.py` owns `extent`, `summaries`, `updated`, the year `child` links and the navigation links |
+| `catalog/umbra-sar/styles/*.json`, `catalog/umbra-sar/thumbnail.png` | yes | yes | hand-written styles; thumbnail from the `portolan-thumbnails` skill |
+| `catalog/umbra-sar/<YYYY>/...` (year and month subcatalogs, item JSON) | no (ignored) | yes | `tools/assemble.py` |
+| `catalog/umbra-sar/items.parquet` | no | yes | `tools/assemble.py` |
+| `catalog/umbra-sar/footprints.{parquet,pmtiles}` | no | yes | `tools/footprints.py` |
+| `work/` (listing, metadata cache, item index, build report) | no | no | `tools/list_bucket.py`, `tools/fetch_metadata.py`, `tools/build_index.py` |
 
-Before documenting any command, flag, or API, verify that it exists.
+Never commit the item JSON or the Parquet and PMTiles files. Edit the tools, not
+their output.
 
-Use conventional commits always.
+## Rebuild
 
-All tickets and PRs MUST follow the [templates](https://github.com/portolan-sdi/portolan-ops/blob/main/templates/).
+```bash
+uv venv .venv && uv pip install --python .venv/bin/python -r requirements.txt
+.venv/bin/python tools/list_bucket.py      # list the bucket (anonymous), ~1 min
+.venv/bin/python tools/fetch_metadata.py   # fetch the per-collect JSON, ~2 min
+.venv/bin/python tools/build_index.py      # one item per collect -> work/items/
+.venv/bin/python tools/assemble.py         # items.parquet, subcatalogs, item JSON
+.venv/bin/python tools/footprints.py       # footprints.parquet and .pmtiles
+.venv/bin/python tools/cog_check.py        # optional: COG spot-check of GEC and CSI
+.venv/bin/python tests/test_build_index.py # offline tests of the copy grouping
+python3 tests/run_all.py                   # the gates
+```
 
-GitHub applies issue forms only in the web UI. With `gh issue create`, write each form field as a `### <field label>` heading, in the form's order. Include each field the selected form requires. When the form has a Priority field, give one of `P0` to `P3` from the [priority rubric](https://github.com/portolan-sdi/portolan-ops/blob/main/norms/repos.md#priority). Pass the form's type label with `--label`, and pass the body with `--body-file`.
+`tippecanoe`, `gpio` and GDAL must be on `PATH`. The thumbnail only needs
+re-rendering when the footprints change a lot (`portolan-thumbnails` skill).
 
-## Org-wide facts
+## Decisions
 
-The canonical homepage is <https://www.portolan-sdi.org/>.
+- **One item per collect.** Copies are grouped on Umbra's collect id, because two
+  copies of one collect often differ by a second or two in their folder name. The
+  canonical copy and its alternates are recorded in `uod:*` properties. The
+  published `catalog/umbra-sar/README.md` documents the rule.
+- **Items are built from the bucket, not from Umbra's `stac/` tree**, which reaches
+  only part of the archive and has empty asset hrefs. The tree is read as a
+  cross-check and linked with `rel: canonical`.
+- **No checksums.** The bucket's ETags are multipart hashes, so `file:checksum`
+  would need the full 386 TB. `file:size` comes from the listing. PTL-AST-003
+  warnings are expected.
+- **No overview COG.** The collects are small, scattered spots; a world mosaic
+  would be empty. The footprint PMTiles is the collection-level map. PTL-VIZ-007
+  is a warning and is expected.
 
-Community discussion happens in the [Portolan Google Group](https://groups.google.com/g/portolan) and the [Portolan channel](https://cloudnativegeo.slack.com/archives/C0A1JBH9529) in Cloud-Native Geo Slack. Planning happens in [org-level GitHub projects](https://github.com/orgs/portolan-sdi/projects/1).
+## Sync (how this mirror stays current)
 
-Files between `ops-sync` markers are synced from [portolan-ops](https://github.com/portolan-sdi/portolan-ops). They are overwritten on every sync run. To change one, edit it in portolan-ops.
+`.github/workflows/sync.yml` runs daily at 06:41 UTC, and on demand with `force`
+and `dry_run` inputs. `tools/sync.py` lists the upstream bucket and compares it on
+(key, size, ETag) with the listing the published index was built from, stored at
+`s3://us-west-2.opendata.source.coop/portolan-mirrors/umbra-open-data/sync/listing.parquet`
+(served at `https://data.source.coop/portolan-mirrors/umbra-open-data/sync/listing.parquet`).
+No difference: the run stops. A difference: it fetches the new and replaced JSON
+files (the metadata cache persists through `actions/cache`), rebuilds with
+`build_index.py`, `assemble.py` and `footprints.py`, runs `tests/run_all.py`, then
+publishes the catalog and, last, the new state listing. A second job commits the
+tracked files the rebuild rewrites (`catalog/catalog.json`,
+`catalog/umbra-sar/collection.json`, `catalog/umbra-sar/styles/by-year.json`). A
+third opens or updates one "Scheduled sync failed" issue.
 
-One canonical home per fact. If a value like a color, URL, or policy line exists in portolan-ops, link to it rather than copying it.
-<!-- ops-sync:end -->
+Credentials: the job assumes the org-wide role
+`arn:aws:iam::939788573396:role/source-coop-portolan-mirrors` through GitHub OIDC
+(`id-token: write`). No repository secret is involved.
 
-## This Repository
+What to check when it fails:
 
-A template for a git-backed Portolan catalog. Repositories created from it
-inherit everything here, so a mistake in this file propagates.
+- **Gates failed.** Nothing was published. Fix the tools against the new data and
+  run the workflow with `force`.
+- **A new year has no color.** `assemble.py` stops; add the year to `YEAR_COLORS`.
+- **Commit job failed after a publish.** The bucket is ahead of git and CI's
+  `--from-published` diff fails. Rerun the commit job from the run page.
+- **The schedule stopped.** GitHub disables a schedule after 60 days with no
+  repository activity. Re-enable it in the Actions tab.
 
-### The publish boundary
+The sync never re-renders the thumbnail and never deletes: an item Umbra removes
+leaves the index and the month catalog, and its old JSON stays unlinked.
 
-`catalog/` is the published catalog. Everything in it is published, and
-nothing outside it ever is. Do not move a file into `catalog/` to make it
-publish, and do not add a path outside `publish_dir` to `tools/publish.py`.
-The boundary is the only thing standing between a scratch file and a public
-bucket, and it holds because it is structural rather than a list of
-exclusions.
+Run it locally:
 
-### Data never enters git
+```bash
+.venv/bin/python tools/sync.py                  # detect, and rebuild if changed
+python3 tests/run_all.py
+```
 
-Never commit a GeoParquet, COG, PMTiles, Zarr, or COPC file. If a gate needs
-bytes to check, generate them in CI. Git keeps every version of a binary
-forever and deleting it later reclaims nothing.
+## Publishing by hand
 
-### The conformance allow-list
+CI publishes on every sync. To publish a local rebuild, use the source-coop CLI
+credentials and the gateway:
 
-`ACCEPTED` in `tests/test_conformance.py` ships empty. Never add an entry
-without a matching row in `docs/conformance.md` giving the rule, where it
-fires, why it is accepted, and the issue tracking its removal.
+```bash
+eval "$(~/.cargo/bin/source-coop creds --format env)"
+env -u AWS_PROFILE .venv/bin/python tools/publish.py --via-proxy            # dry run
+env -u AWS_PROFILE .venv/bin/python tools/publish.py --via-proxy --confirm
+env -u AWS_PROFILE .venv/bin/python tools/publish_state.py --via-proxy --confirm
+```
 
-### Published agent guides
+`tools/publish.py` (from firms-catalog) syncs `catalog/`, uploads only changed
+files and never deletes. This repository does not use `portolan push`.
 
-Every claim in a `catalog/**/AGENTS.md` is either quoted from a source or
-measured from the data. An invented join key or column name produces a
-confident wrong answer that nothing downstream catches.
+## CI
 
-### The links back to this repository
+`ci.yml` lints the tools, runs `tests/test_build_index.py` (offline fixtures of the
+copy grouping), and cannot see the generated files, so it first runs
+`tools/assemble.py --from-published`, which rebuilds the subcatalogs and item JSON
+from the published `items.parquet`. The gates then check the whole tree, with
+`CI_LIGHT=1` for the Parquet and PMTiles hrefs.
 
-`catalog/catalog.json` ships a `vcs` link and an `issues` link. Both hrefs are
-setup placeholders, so `tests/test_setup.py` catches a half-edited repository.
-The Portolan spec recommends these two links for a git-backed catalog. See
-[git-backed catalogs](https://github.com/portolan-sdi/portolan-spec/blob/main/specs/best-practices/git-backed-catalogs.md),
-which merged in August 2026.
+## Skills
 
-Keep both hrefs absolute. The repository sits outside the published catalog,
-so a relative href resolves against the public base URL. Each placeholder
-holds a `://`, because `tests/test_links.py` treats an href without one as a
-path and looks for it on disk.
+`portolan:git-backed-catalog`, `portolan:portolan-bootstrap`,
+`portolan:portolan-thumbnails`, `portolan:catalog-grader`.
