@@ -102,6 +102,16 @@ def hilbert(x: float, y: float, order: int = 16) -> int:
     return d
 
 
+def md_value(value) -> str:
+    """An upstream value made safe to embed in one Markdown line.
+
+    Site names and modes come from Umbra's folder names and metadata. A
+    newline or backtick in one could open a code fence, and the documented
+    query check runs fenced SQL, so both are neutralized.
+    """
+    return " ".join(str(value).split()).replace("`", "'").replace("|", "\\|")
+
+
 def month_name(ym: str) -> str:
     year, month = ym.split("-")
     return f"{calendar.month_name[int(month)]} {year}"
@@ -164,11 +174,11 @@ def month_docs(year: str, ym: str, items: list[dict]) -> tuple[str, str]:
         "The data is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) by Umbra Space.",
         "See the [collection README](../../README.md) for the provenance and the asset roles.",
         "",
-        "Imaging modes: " + ", ".join(f"{m} {n:,}" for m, n in modes.most_common()) + ".",
+        "Imaging modes: " + ", ".join(f"{md_value(m)} {n:,}" for m, n in modes.most_common()) + ".",
     ]
     if sites:
         lines.append("Most frequent `uod:site` folders: "
-                     + ", ".join(f"{s} ({n})" for s, n in sites.most_common(5)) + ".")
+                     + ", ".join(f"{md_value(s)} ({n})" for s, n in sites.most_common(5)) + ".")
     lines += [
         "",
         "| Collect | Start (UTC) | Platform | Site folder | Resolution, range × azimuth (m) |",
@@ -176,7 +186,7 @@ def month_docs(year: str, ym: str, items: list[dict]) -> tuple[str, str]:
     ]
     for it in items:
         p = it["properties"]
-        site = (p.get("uod:site") or "—").replace("|", "\\|")
+        site = md_value(p.get("uod:site") or "—")
         lines.append(
             f"| [{it['id']}]({it['id']}/{it['id']}.json) | {p['datetime']} | {p['platform']} "
             f"| {site} | {fmt_res(p)} |")
