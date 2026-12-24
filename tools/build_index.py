@@ -110,6 +110,8 @@ ASSET_INFO = {
                           "Processor quality and geometry summary that Umbra ships with a few collects."),
 }
 ASSET_ORDER = list(ASSET_INFO)
+# sar:product_type of the item: its first product in this order
+PRODUCT_TYPE = {"gec": "GEC", "sicd": "SICD", "sidd": "SIDD", "cphd": "CPHD"}
 SUFFIX_RANK = {suffix: i for i, suffix in enumerate(SUFFIX_ASSET)}
 
 LOCATION_RANK = {"sar-data/tasks": 0, "sar-data/task-data": 1, "open-data": 2}
@@ -273,8 +275,19 @@ def read_json(key: str) -> dict | None:
 
 def usable(meta: dict | None) -> bool:
     """A metadata candidate needs a valid footprint and an acquisition time."""
-    return bool(meta) and footprint(meta.get("geometry")) is not None and bool(
-        meta.get("start") or meta.get("datetime"))
+    if not meta or not (meta.get("start") or meta.get("datetime")):
+        return False
+    try:
+        return footprint(meta.get("geometry")) is not None
+    except Exception:  # malformed geometry: shapely or a missing key
+        return False
+
+
+def stem_time(stem: str) -> datetime | None:
+    try:
+        return datetime.strptime(stem[:19], "%Y-%m-%d-%H-%M-%S").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
 
 
 def copy_metadata(files: dict[str, dict]) -> dict | None:
@@ -294,7 +307,7 @@ def copy_metadata(files: dict[str, dict]) -> dict | None:
                 meta = from_umbra_metadata(doc)
             elif "qa" in doc:
                 meta = from_processor_summary(doc)
-        except (KeyError, TypeError, ValueError, IndexError):
+        except Exception:  # malformed sidecar: try the next source
             meta = None
         if usable(meta):
             return meta
@@ -456,8 +469,7 @@ def group_copies(records: list[dict]) -> dict[str, list[dict]]:
     def rank(rec: dict):
         loc = location_of(rec["prefix"] + "/")
         products = [a for a in rec["files"] if ASSET_INFO[a][1] != ["metadata"]]
-        return ("gec" not in rec["files"], -len(products), -len(rec["files"]),
-                LOCATION_RANK[loc], rec["prefix"])
+        return ("gec" not in rec["files"], -len(products), LOCATION_RANK[loc], rec["prefix"])
 
     by_collect: dict[str, list[dict]] = {}
     for recs in groups.values():
@@ -520,17 +532,21 @@ def main() -> None:
                 {"prefix": directory, "stem": stem, "reason": "metadata only, no product files",
                  "files": sorted(r["key"].rsplit("/", 1)[1] for r in files.values())})
             continue
-        stem_time = datetime.strptime(stem[:19], "%Y-%m-%d-%H-%M-%S").replace(tzinfo=timezone.utc)
         meta = copy_metadata(files)
         if meta is None and "sicd" in files:
-            meta = sicd_metadata(files["sicd"]["key"])
+            try:
+                meta = sicd_metadata(files["sicd"]["key"])
+            except Exception as exc:  # malformed SICD XML
+                print(f"warning: unreadable SICD XML in {directory}/{stem}: {exc}", file=sys.stderr)
+                meta = None
             if meta and not (meta.get("start") or meta.get("datetime")):
-                meta["start"] = meta["datetime"] = stem_time
+                meta["start"] = meta["datetime"] = stem_time(stem)
             meta = meta if usable(meta) else None
         if meta is None and "gec" in files:
-            geom = gec_bounds(files["gec"]["key"])
+            t = stem_time(stem)
             meta = {"source": "gec-bounds", "collect_id": None, "task_id": None,
-                    "geometry": geom, "start": stem_time, "end": None, "datetime": stem_time, "props": {}}
+                    "geometry": gec_bounds(files["gec"]["key"]),
+                    "start": t, "end": None, "datetime": t, "props": {}}
         if not usable(meta):
             report["skipped_copies"].append(
                 {"prefix": directory, "stem": stem, "reason": "no footprint in any source",
@@ -570,7 +586,9 @@ def main() -> None:
             "instruments": ["sar"],
         }
         props.update({k: v for k, v in meta["props"].items() if v is not None})
-        props["sar:product_type"] = "GEC" if "gec" in canon["files"] else "SICD"
+        primary = next((PRODUCT_TYPE[a] for a in PRODUCT_TYPE if a in canon["files"]), None)
+        if primary:
+            props["sar:product_type"] = primary
         props.setdefault("sar:frequency_band", "X")
         if props.get("sar:polarizations") is None:
             props.pop("sar:polarizations", None)
