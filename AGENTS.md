@@ -47,6 +47,7 @@ The imagery (about 386 TB) is never copied. Items link it in place.
 | `catalog/umbra-sar/collection.json` | yes | yes | hand-written; `tools/assemble.py` owns `extent`, `summaries`, `updated`, the year `child` links, the navigation links and the by-year style description |
 | `catalog/umbra-sar/README.md` | yes | yes | hand-written, except the block between the `assemble:counts` markers, which `tools/assemble.py` regenerates |
 | `catalog/umbra-sar/styles/by-year.json` | yes | yes | hand-written; `tools/assemble.py` owns the year color match and the description |
+| `catalog/umbra-sar/styles/by-platform.json` | yes | yes | `tools/assemble.py`, from by-year.json with a match on the satellites present |
 | `catalog/umbra-sar/styles/*.json`, `catalog/umbra-sar/thumbnail.png` | yes | yes | hand-written styles; thumbnail from the `portolan-thumbnails` skill |
 | `catalog/umbra-sar/<YYYY>/...` (year and month subcatalogs, item JSON) | no (ignored) | yes | `tools/assemble.py` |
 | `catalog/umbra-sar/items.parquet` | no | yes | `tools/assemble.py` |
@@ -105,7 +106,7 @@ files (the metadata cache persists through `actions/cache`), rebuilds with
 publishes the catalog and, last, the new state listing. A second job commits the
 tracked files the rebuild rewrites (`catalog/catalog.json`,
 `catalog/umbra-sar/collection.json`, `catalog/umbra-sar/README.md`,
-`catalog/umbra-sar/styles/by-year.json`). `check-docs.yml` runs every documented
+`catalog/umbra-sar/styles/by-year.json`, `catalog/umbra-sar/styles/by-platform.json`). `check-docs.yml` runs every documented
 query against the published index weekly. A
 third opens or updates one "Scheduled sync failed" issue.
 
@@ -117,7 +118,8 @@ What to check when it fails:
 
 - **Gates failed.** Nothing was published. Fix the tools against the new data and
   run the workflow with `force`.
-- **A new year has no color.** `assemble.py` stops; add the year to `YEAR_COLORS`.
+- **A new year or satellite has no color.** `assemble.py` stops; add it to
+  `YEAR_COLORS` or `PLATFORM_COLORS`.
 - **Commit job failed after a publish.** The bucket is ahead of git and CI's
   `--from-published` diff fails. Rerun the commit job from the run page.
 - **The schedule stopped.** GitHub disables a schedule after 60 days with no

@@ -1,0 +1,146 @@
+{
+  "version": 8,
+  "name": "Umbra collects by satellite",
+  "metadata": {
+    "portolan:collection": "umbra-sar",
+    "description": "Points, then footprints from zoom 6, colored by the satellite that made the collect: blue umbra-04, green umbra-05, amber umbra-06, red umbra-07, violet umbra-08, teal umbra-09, pink umbra-10, dark grey umbra-12."
+  },
+  "sources": {
+    "collects": {
+      "type": "vector",
+      "url": "pmtiles://../footprints.pmtiles",
+      "attribution": "SAR data © Umbra Lab, Inc. (CC BY 4.0)"
+    }
+  },
+  "layers": [
+    {
+      "id": "collect-points",
+      "type": "circle",
+      "source": "collects",
+      "source-layer": "collect_centroids",
+      "maxzoom": 7,
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "platform"
+          ],
+          "umbra-04",
+          "#4c6ef5",
+          "umbra-05",
+          "#12b886",
+          "umbra-06",
+          "#f59f00",
+          "umbra-07",
+          "#e03131",
+          "umbra-08",
+          "#7048e8",
+          "umbra-09",
+          "#0c8599",
+          "umbra-10",
+          "#d6336c",
+          "umbra-12",
+          "#495057",
+          "#adb5bd"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          2.5,
+          6,
+          4.5
+        ],
+        "circle-stroke-color": "#1b1b1b",
+        "circle-stroke-width": 0.4,
+        "circle-opacity": 0.85
+      }
+    },
+    {
+      "id": "collect-footprints",
+      "type": "fill",
+      "source": "collects",
+      "source-layer": "collects",
+      "minzoom": 6,
+      "paint": {
+        "fill-color": [
+          "match",
+          [
+            "get",
+            "platform"
+          ],
+          "umbra-04",
+          "#4c6ef5",
+          "umbra-05",
+          "#12b886",
+          "umbra-06",
+          "#f59f00",
+          "umbra-07",
+          "#e03131",
+          "umbra-08",
+          "#7048e8",
+          "umbra-09",
+          "#0c8599",
+          "umbra-10",
+          "#d6336c",
+          "umbra-12",
+          "#495057",
+          "#adb5bd"
+        ],
+        "fill-opacity": 0.35
+      }
+    },
+    {
+      "id": "collect-outlines",
+      "type": "line",
+      "source": "collects",
+      "source-layer": "collects",
+      "minzoom": 6,
+      "paint": {
+        "line-color": [
+          "match",
+          [
+            "get",
+            "platform"
+          ],
+          "umbra-04",
+          "#4c6ef5",
+          "umbra-05",
+          "#12b886",
+          "umbra-06",
+          "#f59f00",
+          "umbra-07",
+          "#e03131",
+          "umbra-08",
+          "#7048e8",
+          "umbra-09",
+          "#0c8599",
+          "umbra-10",
+          "#d6336c",
+          "umbra-12",
+          "#495057",
+          "#adb5bd"
+        ],
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          6,
+          0.6,
+          12,
+          1.6
+        ]
+      }
+    }
+  ]
+}

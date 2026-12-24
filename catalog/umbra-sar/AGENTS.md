@@ -104,6 +104,24 @@ turn one into an `s3://` key, because many folder names contain spaces and comma
 - **Duplicates are already merged.** Many collects sit in two or three bucket
   folders (`uod:copies` > 1). Each is one row. Counting objects in the bucket, or rows in a listing of
   it, over-counts collects. `uod:alternate_prefixes` names the other copies.
+
+Check the claims that each collect is one row and that ids are unique; this
+returns no rows while they hold:
+
+```sql
+-- claim check: expect no rows
+SELECT 'duplicate ' || key AS problem, n
+FROM (SELECT 'id ' || id AS key, count(*) AS n
+      FROM read_parquet('https://data.source.coop/portolan-mirrors/umbra-open-data/umbra-sar/items.parquet')
+      GROUP BY id
+      UNION ALL
+      SELECT 'collect ' || "umbra:collect_id", count(*)
+      FROM read_parquet('https://data.source.coop/portolan-mirrors/umbra-open-data/umbra-sar/items.parquet')
+      WHERE "umbra:collect_id" IS NOT NULL
+      GROUP BY "umbra:collect_id")
+WHERE n > 1;
+```
+
 - **Copies can have different folder names.** The stems of two copies of one collect
   often differ by a second or two. Match copies on `umbra:collect_id`, never on the
   folder name.

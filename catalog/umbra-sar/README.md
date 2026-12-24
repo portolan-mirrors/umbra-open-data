@@ -25,8 +25,8 @@ collect's products in place in Umbra's bucket. Nothing is copied. Read the
   Hilbert-sorted. It is the source of the tiles; query `items.parquet` for
   anything else.
 - **`footprints.pmtiles`.** The collect footprints (from zoom 6) and one point per
-  collect (every zoom), for the map in the data browser. Two styles: by year (the
-  default) and by finest resolution.
+  collect (every zoom), for the map in the data browser. Three styles: by year (the
+  default), by finest resolution and by satellite.
 
 Count the collects by year from the published index:
 

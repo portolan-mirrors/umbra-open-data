@@ -336,6 +336,46 @@ def year_style(years: list[str], coll: dict) -> None:
     dump(path, style)
 
 
+# One color per satellite, in launch order; a new satellite needs an entry.
+PLATFORM_COLORS = {
+    "umbra-04": ("#4c6ef5", "blue"), "umbra-05": ("#12b886", "green"),
+    "umbra-06": ("#f59f00", "amber"), "umbra-07": ("#e03131", "red"),
+    "umbra-08": ("#7048e8", "violet"), "umbra-09": ("#0c8599", "teal"),
+    "umbra-10": ("#d6336c", "pink"), "umbra-11": ("#5c940d", "olive"),
+    "umbra-12": ("#495057", "dark grey"), "umbra-13": ("#e8590c", "orange"),
+    "umbra-14": ("#1971c2", "dark blue"), "umbra-15": ("#2b8a3e", "dark green"),
+}
+
+
+def platform_style(platforms: list[str], coll: dict) -> None:
+    """Write the by-platform style from the by-year one, matching exactly the
+    satellites present (every legend entry holds collects)."""
+    missing = [p for p in platforms if p not in PLATFORM_COLORS]
+    if missing:
+        sys.exit(f"no color for platform(s) {missing}: add them to PLATFORM_COLORS")
+    style = json.loads((COLL / "styles" / "by-year.json").read_text())
+    match = ["match", ["get", "platform"]]
+    for p in platforms:
+        match += [p, PLATFORM_COLORS[p][0]]
+    match.append(OTHER_YEAR)
+    for layer in style["layers"]:
+        for prop, value in layer.get("paint", {}).items():
+            if isinstance(value, list) and value[:2] == ["match", ["get", "year"]]:
+                layer["paint"][prop] = match
+    style["name"] = "Umbra collects by satellite"
+    names = ", ".join(f"{PLATFORM_COLORS[p][1]} {p}" for p in platforms)
+    description = (f"Points, then footprints from zoom 6, colored by the satellite that made the collect: {names}.")
+    style.setdefault("metadata", {})["description"] = description
+    dump(COLL / "styles" / "by-platform.json", style)
+    coll["assets"]["style-by-platform"] = {
+        "href": "./styles/by-platform.json",
+        "type": "application/vnd.mapbox.style+json",
+        "roles": ["style"],
+        "title": "Collects by satellite",
+        "description": description,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--from-published", action="store_true",
@@ -427,6 +467,7 @@ def main() -> None:
     years = sorted(by_month)
     write_counts(rows, by_month)
     year_style(years, coll)
+    platform_style(values("platform"), coll)
     upsert_links(coll, {"child", "alternate", "vcs", "issues", "about"}, [
         *({"rel": "child", "href": f"./{y}/catalog.json", "type": "application/json",
            "title": f"{y} ({sum(len(v) for v in by_month[y].values()):,} collects)"} for y in years),

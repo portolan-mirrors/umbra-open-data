@@ -10,8 +10,11 @@ One session per document matters: a document states its INSTALL/LOAD and SET
 statements once, in its first block, and the later blocks assume them, the
 same way a reader's session would.
 
-Results are not asserted, only success. The index grows with each daily sync, so any
-pinned number would fail the moment the mirror does its job.
+A query must succeed and, when it reads data, return at least one row: an
+empty result means the documents promise something the data no longer holds.
+Exact values are not pinned, because the index grows with each daily sync.
+A block that starts with "-- claim check" is a contradiction query and must
+return no rows.
 
 The queries read the published index over HTTPS, so this gate
 runs on a schedule (.github/workflows/check-docs.yml), not on pull requests.
@@ -45,8 +48,15 @@ def main() -> int:
             total += 1
             started = time.time()
             try:
-                con.execute(sql)
-                print(f"ok    {rel} block {i} ({time.time() - started:.0f}s)")
+                rows = con.execute(sql).fetchall()
+                last = sql.strip().rstrip(";").rsplit(";", 1)[-1].lstrip().upper()
+                if sql.lstrip().lower().startswith("-- claim check"):
+                    # a contradiction query: any row disproves the claim beside it
+                    if rows:
+                        raise ValueError(f"claim check returned {len(rows)} row(s): {rows[:3]}")
+                elif last.startswith(("SELECT", "WITH", "FROM")) and not rows:
+                    raise ValueError("the query returned no rows; the documents promise a result")
+                print(f"ok    {rel} block {i} ({time.time() - started:.0f}s, {len(rows)} rows)")
             except Exception as exc:  # noqa: BLE001 - report and continue
                 failures += 1
                 first = str(exc).splitlines()[0]

@@ -445,7 +445,16 @@
       ],
       "title": "Collect locations by year",
       "description": "Every collect as a point, colored by year (the default style), over the Esri World Light Gray Canvas basemap."
+    },
+    "style-by-platform": {
+      "href": "./styles/by-platform.json",
+      "type": "application/vnd.mapbox.style+json",
+      "roles": [
+        "style"
+      ],
+      "title": "Collects by satellite",
+      "description": "Points, then footprints from zoom 6, colored by the satellite that made the collect: blue umbra-04, green umbra-05, amber umbra-06, red umbra-07, violet umbra-08, teal umbra-09, pink umbra-10, dark grey umbra-12."
     }
   },
-  "updated": "2026-12-24T18:03:51Z"
+  "updated": "2026-12-24T18:22:53Z"
 }

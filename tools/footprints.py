@@ -12,7 +12,7 @@ assemble.py) and writes:
   catalog/umbra-sar/footprints.pmtiles   two tippecanoe layers rendered from
       that table:
         collect_centroids  one point per collect at every zoom, carrying only
-                           id, year, mode and res_m to keep world tiles light
+                           id, year, mode, platform and res_m to keep world tiles light
         collects           the footprint polygons, from zoom 6, every column
 
 Run: .venv/bin/python tools/footprints.py
@@ -75,7 +75,7 @@ def main() -> None:
                 fp.write(json.dumps({"type": "Feature", "properties": attrs,
                                      "tippecanoe": {"minzoom": POLYGON_MINZOOM},
                                      "geometry": json.loads(row[8])}) + "\n")
-                light = {k: attrs[k] for k in ("id", "year", "mode", "res_m") if k in attrs}
+                light = {k: attrs[k] for k in ("id", "year", "mode", "platform", "res_m") if k in attrs}
                 fq.write(json.dumps({"type": "Feature", "properties": light,
                                      "geometry": json.loads(row[9])}) + "\n")
         subprocess.run([

@@ -108,6 +108,7 @@ jobs:
             catalog/umbra-sar/collection.json
             catalog/umbra-sar/README.md
             catalog/umbra-sar/styles/by-year.json
+            catalog/umbra-sar/styles/by-platform.json
             work/sync/diff.json
           if-no-files-found: error
 
@@ -124,6 +125,10 @@ jobs:
           python -c "
           import duckdb
           print(duckdb.sql(\"SELECT year(datetime AT TIME ZONE 'UTC') AS year, count(*) AS collects FROM read_parquet('$base/umbra-sar/items.parquet') GROUP BY 1 ORDER BY 1\"))"
+
+      - name: Run the documented queries against the new publication
+        if: steps.detect.outputs.changed == 'true' && !inputs.dry_run
+        run: python tests/test_doc_queries.py
 
       # Last: until this succeeds the next run sees the old state and
       # rebuilds again, so a failure anywhere above is retried.
@@ -157,6 +162,7 @@ jobs:
           cp "$RUNNER_TEMP/tracked/catalog/umbra-sar/collection.json" catalog/umbra-sar/collection.json
           cp "$RUNNER_TEMP/tracked/catalog/umbra-sar/styles/by-year.json" catalog/umbra-sar/styles/by-year.json
           cp "$RUNNER_TEMP/tracked/catalog/umbra-sar/README.md" catalog/umbra-sar/README.md
+          cp "$RUNNER_TEMP/tracked/catalog/umbra-sar/styles/by-platform.json" catalog/umbra-sar/styles/by-platform.json
           if git diff --quiet -- catalog/; then
             echo "tracked metadata unchanged"
             exit 0
@@ -164,7 +170,7 @@ jobs:
           summary=$(python3 -c "import json; d = json.load(open('$RUNNER_TEMP/tracked/work/sync/diff.json')); print(f\"{d['added']} added, {d['changed']} changed, {d['removed']} removed objects\")")
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore(sync): rebuild from the Umbra bucket listing" -m "$summary" -- catalog/catalog.json catalog/umbra-sar/collection.json catalog/umbra-sar/styles/by-year.json catalog/umbra-sar/README.md
+          git commit -m "chore(sync): rebuild from the Umbra bucket listing" -m "$summary" -- catalog/catalog.json catalog/umbra-sar/collection.json catalog/umbra-sar/styles/by-year.json catalog/umbra-sar/styles/by-platform.json catalog/umbra-sar/README.md
           git push
 
   # One open issue per failure streak.
