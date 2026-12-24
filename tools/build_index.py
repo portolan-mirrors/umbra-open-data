@@ -338,7 +338,7 @@ def gec_bounds(key: str) -> dict | None:
         capture_output=True, text=True, env=env,
     )
     if out.returncode != 0:
-        FETCH_FAILURES.append(f"{key}: gdalinfo exit {out.returncode}")
+        FETCH_FAILURES.append(f"{key}: gdalinfo exit {out.returncode}: {out.stderr.strip()[-300:]}")
         return None
     info = json.loads(out.stdout)
     return info.get("wgs84Extent")
@@ -720,6 +720,8 @@ def main() -> None:
         failed = REPORT.with_name("build-failed.json")
         failed.parent.mkdir(parents=True, exist_ok=True)
         failed.write_text(json.dumps({"fetch_failures": FETCH_FAILURES}, indent=1))
+        for line in FETCH_FAILURES[:20]:
+            print(f"failed read: {line}", file=sys.stderr)
         sys.exit(f"{len(FETCH_FAILURES)} remote metadata read(s) failed (all in {failed}); "
                  "the index was not written. Rerun.")
 
