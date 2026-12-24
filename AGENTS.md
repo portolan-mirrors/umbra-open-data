@@ -35,10 +35,13 @@ uv venv .venv && uv pip install --python .venv/bin/python -r requirements.txt
 .venv/bin/python tools/footprints.py       # footprints.parquet and .pmtiles
 .venv/bin/python tools/cog_check.py        # optional: COG spot-check of GEC and CSI
 .venv/bin/python tests/test_build_index.py # offline tests of the copy grouping
+.venv/bin/python tests/test_sync.py        # offline tests of the change detection
 python3 tests/run_all.py                   # the gates
 ```
 
-`tippecanoe`, `gpio` and GDAL must be on `PATH`. The thumbnail only needs
+`tippecanoe`, `gpio` and GDAL must be on `PATH`. The gates also need `rashid`
+(`pip install 'rashid>=0.5.2,<0.6.0'`) and `stac-node-validator`
+(`npm install --global stac-node-validator@2.0.0`). The thumbnail only needs
 re-rendering when the footprints change a lot (`portolan-thumbnails` skill).
 
 ## Decisions
@@ -92,8 +95,9 @@ leaves the index and the month catalog, and its old JSON stays unlinked.
 Run it locally:
 
 ```bash
-.venv/bin/python tools/sync.py                  # detect, and rebuild if changed
-python3 tests/run_all.py
+.venv/bin/python tools/sync.py           # detect; rebuild only if changed
+.venv/bin/python tools/sync.py --force   # a fresh checkout: always build the tree
+python3 tests/run_all.py                 # after a rebuild; needs the tree
 ```
 
 ## Publishing by hand
@@ -104,8 +108,9 @@ credentials and the gateway:
 ```bash
 eval "$(~/.cargo/bin/source-coop creds --format env)"
 env -u AWS_PROFILE .venv/bin/python tools/publish.py --via-proxy            # dry run
-env -u AWS_PROFILE .venv/bin/python tools/publish.py --via-proxy --confirm
-env -u AWS_PROFILE .venv/bin/python tools/publish_state.py --via-proxy --confirm
+# the state only after the catalog upload succeeded
+env -u AWS_PROFILE .venv/bin/python tools/publish.py --via-proxy --confirm \
+  && env -u AWS_PROFILE .venv/bin/python tools/publish_state.py --via-proxy --confirm
 ```
 
 `tools/publish.py` (from firms-catalog) syncs `catalog/`, uploads only changed
@@ -113,8 +118,8 @@ files and never deletes. This repository does not use `portolan push`.
 
 ## CI
 
-`ci.yml` lints the tools, runs `tests/test_build_index.py` (offline fixtures of the
-copy grouping), and cannot see the generated files, so it first runs
+`ci.yml` lints the tools, runs `tests/test_build_index.py` and `tests/test_sync.py` (offline fixtures of
+the copy grouping and the change detection), and cannot see the generated files, so it first runs
 `tools/assemble.py --from-published`, which rebuilds the subcatalogs and item JSON
 from the published `items.parquet`. The gates then check the whole tree, with
 `CI_LIGHT=1` for the Parquet and PMTiles hrefs.

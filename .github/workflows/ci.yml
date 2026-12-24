@@ -35,11 +35,13 @@ jobs:
           python -m pip install pyflakes
           pyflakes tools/*.py tests/*.py
 
-      - name: Unit tests of the index builder
+      - name: Unit tests of the index builder and the sync
         run: |
           python -m pip install uv
           uv run --no-project --python 3.13 --with shapely --with pyarrow --with boto3 \
             python tests/test_build_index.py
+          uv run --no-project --python 3.13 --with pyarrow --with boto3 \
+            python tests/test_sync.py
 
       # The year and month subcatalogs and the item JSON are generated and not
       # tracked. Rebuild them from the published item index, so the gates read

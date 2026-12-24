@@ -117,6 +117,9 @@ SUFFIX_RANK = {suffix: i for i, suffix in enumerate(SUFFIX_ASSET)}
 LOCATION_RANK = {"sar-data/tasks": 0, "sar-data/task-data": 1, "open-data": 2}
 STAC_MATCH_SECONDS = 5
 MAX_COLLECT_SECONDS = 600
+# Remote reads (SICD tails, GEC headers) that failed during this build. A
+# transient failure must fail the build, not silently drop a collect.
+FETCH_FAILURES: list[str] = []
 
 
 def parse_time(value: str | None) -> datetime | None:
@@ -334,6 +337,7 @@ def gec_bounds(key: str) -> dict | None:
         capture_output=True, text=True, env=env,
     )
     if out.returncode != 0:
+        FETCH_FAILURES.append(f"{key}: gdalinfo exit {out.returncode}")
         return None
     info = json.loads(out.stdout)
     return info.get("wgs84Extent")
@@ -357,6 +361,7 @@ def sicd_metadata(key: str) -> dict | None:
         with urllib.request.urlopen(req, timeout=60) as resp:
             tail = resp.read()
     except OSError as exc:
+        FETCH_FAILURES.append(f"{key}: {exc}")
         print(f"warning: could not read the SICD tail of {key}: {exc}", file=sys.stderr)
         return None
     i, j = tail.find(b"<SICD"), tail.find(b"</SICD>")
@@ -707,6 +712,10 @@ def main() -> None:
         "stac_tree": dict(sorted(tree_stats.items())),
         "stac_tree_unmatched": unmatched_tree,
     })
+
+    report["fetch_failures"] = FETCH_FAILURES
+    if FETCH_FAILURES:
+        sys.exit(f"{len(FETCH_FAILURES)} remote metadata read(s) failed; rerun: {FETCH_FAILURES[:5]}")
 
     # cheap correctness guards
     assert len(items) > 11000, f"only {len(items)} collects"

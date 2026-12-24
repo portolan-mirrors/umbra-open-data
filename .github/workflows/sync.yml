@@ -96,25 +96,8 @@ jobs:
           role-session-name: ${{ github.event.repository.name }}-${{ github.run_id }}
           aws-region: us-west-2
 
-      # The catalog first, the state last: if the catalog upload fails the
-      # state stays behind it, and the next run retries.
-      - name: Publish
-        if: steps.detect.outputs.changed == 'true' && !inputs.dry_run
-        run: |
-          set -euo pipefail
-          python tools/publish.py --confirm
-          python tools/publish_state.py --confirm
-
-      - name: Probe the published catalog
-        if: steps.detect.outputs.changed == 'true' && !inputs.dry_run
-        run: |
-          set -euo pipefail
-          base=https://data.source.coop/portolan-mirrors/umbra-open-data
-          curl -sSf "$base/catalog.json" > /dev/null
-          python -c "
-          import duckdb
-          print(duckdb.sql(\"SELECT year(datetime AT TIME ZONE 'UTC') AS year, count(*) AS collects FROM read_parquet('$base/umbra-sar/items.parquet') GROUP BY 1 ORDER BY 1\"))"
-
+      # Saved before anything is published, so a failure after the publish
+      # still leaves the commit job (rerun from the run page) its files.
       - name: Keep the rebuilt tracked files
         if: steps.detect.outputs.changed == 'true' && !inputs.dry_run
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -126,6 +109,26 @@ jobs:
             catalog/umbra-sar/styles/by-year.json
             work/sync/diff.json
           if-no-files-found: error
+
+      - name: Publish the catalog
+        if: steps.detect.outputs.changed == 'true' && !inputs.dry_run
+        run: python tools/publish.py --confirm
+
+      - name: Probe the published catalog
+        if: steps.detect.outputs.changed == 'true' && !inputs.dry_run
+        run: |
+          set -euo pipefail
+          base=https://data.source.coop/portolan-mirrors/umbra-open-data
+          curl -sSf "$base/catalog.json" > /dev/null
+          python -c "
+          import duckdb
+          print(duckdb.sql(\"SELECT year(datetime AT TIME ZONE 'UTC') AS year, count(*) AS collects FROM read_parquet('$base/umbra-sar/items.parquet') GROUP BY 1 ORDER BY 1\"))"
+
+      # Last: until this succeeds the next run sees the old state and
+      # rebuilds again, so a failure anywhere above is retried.
+      - name: Advance the sync state
+        if: steps.detect.outputs.changed == 'true' && !inputs.dry_run
+        run: python tools/publish_state.py --confirm
 
   # Commits collection.json and catalog.json, which the rebuild rewrites
   # (extent, summaries, updated, the year colors). No cloud credentials here. If this job
