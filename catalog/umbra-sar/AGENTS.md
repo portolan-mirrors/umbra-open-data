@@ -25,7 +25,7 @@ are polygons in WGS 84, so `ST_Intersects` with a lon/lat point is correct:
 
 ```sql
 INSTALL spatial; LOAD spatial;
-SELECT count(*) AS collects, min(datetime)::DATE AS first, max(datetime)::DATE AS last
+SELECT count(*) AS collects, (min(datetime) AT TIME ZONE 'UTC')::DATE AS first, (max(datetime) AT TIME ZONE 'UTC')::DATE AS last
 FROM read_parquet('https://data.source.coop/portolan-mirrors/umbra-open-data/umbra-sar/items.parquet')
 WHERE ST_Intersects(geometry, ST_Point(-79.581, 8.974));
 ```

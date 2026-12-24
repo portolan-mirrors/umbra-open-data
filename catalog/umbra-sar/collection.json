@@ -357,7 +357,7 @@
         {
           "name": "id",
           "type": "string",
-          "description": "Item id: the collect's file stem, <start YYYY-MM-DD-HH-MM-SS>_<UMBRA-NN>. Joins to items.parquet id."
+          "description": "Item id: Umbra's file stem, <YYYY-MM-DD-HH-MM-SS>_<UMBRA-NN>. The timestamp is the folder name, not the acquisition time; use start. Joins to items.parquet id."
         },
         {
           "name": "year",
