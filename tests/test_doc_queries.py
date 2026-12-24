@@ -34,7 +34,42 @@ DOCS = sorted(ROOT.glob("catalog/**/*.md"))
 BLOCK = re.compile(r"^```sql\s*$(.*?)^```\s*$", re.M | re.S)
 
 
+def check_block(con, sql: str) -> int:
+    """Run each statement of a block; return the rows of the last one.
+
+    DuckDB's parser splits the statements, so comments and quoted
+    semicolons cannot hide a query. Every SELECT must return a row, except
+    in a block that starts with "-- claim check", where every SELECT is a
+    contradiction query and must return none.
+    """
+    claim = sql.lstrip().lower().startswith("-- claim check")
+    rows: list = []
+    for stmt in con.extract_statements(sql):
+        rows = con.execute(stmt).fetchall()
+        if stmt.type != duckdb.StatementType.SELECT:
+            continue
+        if claim and rows:
+            raise ValueError(f"claim check returned {len(rows)} row(s): {rows[:3]}")
+        if not claim and not rows:
+            raise ValueError("a query returned no rows; the documents promise a result")
+    return len(rows)
+
+
+def self_test() -> None:
+    con = duckdb.connect()
+    check_block(con, "SET threads = 1; SELECT ';' AS a")
+    check_block(con, "-- claim check: expect no rows\nSELECT 1 WHERE FALSE")
+    for bad in ("-- a note\nSELECT 1 WHERE FALSE", "SELECT 1; SELECT 2 WHERE FALSE",
+                "-- claim check\nSELECT 1"):
+        try:
+            check_block(con, bad)
+        except ValueError:
+            continue
+        raise SystemExit(f"error  self-test accepted {bad!r}")
+
+
 def main() -> int:
+    self_test()
     failures = 0
     total = 0
     for doc in DOCS:
@@ -48,15 +83,8 @@ def main() -> int:
             total += 1
             started = time.time()
             try:
-                rows = con.execute(sql).fetchall()
-                last = sql.strip().rstrip(";").rsplit(";", 1)[-1].lstrip().upper()
-                if sql.lstrip().lower().startswith("-- claim check"):
-                    # a contradiction query: any row disproves the claim beside it
-                    if rows:
-                        raise ValueError(f"claim check returned {len(rows)} row(s): {rows[:3]}")
-                elif last.startswith(("SELECT", "WITH", "FROM")) and not rows:
-                    raise ValueError("the query returned no rows; the documents promise a result")
-                print(f"ok    {rel} block {i} ({time.time() - started:.0f}s, {len(rows)} rows)")
+                check_block(con, sql)
+                print(f"ok    {rel} block {i} ({time.time() - started:.0f}s)")
             except Exception as exc:  # noqa: BLE001 - report and continue
                 failures += 1
                 first = str(exc).splitlines()[0]

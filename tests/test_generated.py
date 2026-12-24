@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Check the generated subtree against the collection it belongs to.
 
-Every year and month subcatalog carries the collection's `updated`, and the
+Every year and month subcatalog carries the collection's `updated`, the
+generated styles' legends match the platforms and years present, and the
 generated Markdown holds no code fence except the ones assemble.py writes
 (so upstream text can never inject a query). Runs on the full tree, locally
 and in CI after `assemble.py --from-published`.
@@ -35,6 +36,21 @@ def main() -> int:
             expected = 0 if doc == "README.md" else 2
             if len(fences) != expected:
                 errors.append(f"{path.parent.relative_to(COLL)}/{doc}: {len(fences)} fence lines, expected {expected}")
+    # every legend entry of the generated styles holds collects, and every
+    # value present has an entry
+    coll = json.loads((COLL / "collection.json").read_text())
+    for name, field, want in (
+        ("by-platform.json", "platform", set(coll["summaries"]["platform"])),
+        ("by-year.json", "year", {int(c["href"].split("/")[1]) for c in coll["links"]
+                                  if c["rel"] == "child"}),
+    ):
+        style = json.loads((COLL / "styles" / name).read_text())
+        for layer in style["layers"]:
+            for value in layer.get("paint", {}).values():
+                if isinstance(value, list) and value[:2] == ["match", ["get", field]]:
+                    got = set(value[2:-1:2])
+                    if got != want:
+                        errors.append(f"styles/{name} {layer['id']}: legend {sorted(got)} != data {sorted(want)}")
     for e in errors[:20]:
         print(f"error  {e}")
     if errors:
