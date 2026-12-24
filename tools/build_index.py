@@ -32,6 +32,7 @@ Run: .venv/bin/python tools/build_index.py
 from __future__ import annotations
 
 import ast
+import http.client
 import json
 import os
 import subprocess
@@ -360,8 +361,8 @@ def sicd_metadata(key: str) -> dict | None:
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:
             tail = resp.read()
-    except OSError as exc:
-        FETCH_FAILURES.append(f"{key}: {exc}")
+    except (OSError, http.client.HTTPException) as exc:  # incl. IncompleteRead
+        FETCH_FAILURES.append(f"{key}: {exc!r}")
         print(f"warning: could not read the SICD tail of {key}: {exc}", file=sys.stderr)
         return None
     i, j = tail.find(b"<SICD"), tail.find(b"</SICD>")
@@ -715,7 +716,12 @@ def main() -> None:
 
     report["fetch_failures"] = FETCH_FAILURES
     if FETCH_FAILURES:
-        sys.exit(f"{len(FETCH_FAILURES)} remote metadata read(s) failed; rerun: {FETCH_FAILURES[:5]}")
+        # keep the diagnostics, withhold the index
+        failed = REPORT.with_name("build-failed.json")
+        failed.parent.mkdir(parents=True, exist_ok=True)
+        failed.write_text(json.dumps({"fetch_failures": FETCH_FAILURES}, indent=1))
+        sys.exit(f"{len(FETCH_FAILURES)} remote metadata read(s) failed (all in {failed}); "
+                 "the index was not written. Rerun.")
 
     # cheap correctness guards
     assert len(items) > 11000, f"only {len(items)} collects"
