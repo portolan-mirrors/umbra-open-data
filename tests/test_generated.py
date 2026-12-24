@@ -46,8 +46,8 @@ def main() -> int:
     ):
         style = json.loads((COLL / "styles" / name).read_text())
         for layer in style["layers"]:
-            color = next((k for k in layer.get("paint", {}) if k.endswith("-color")), None)
-            value = layer["paint"].get(color) if color else None
+            color = f"{layer['type']}-color"
+            value = layer.get("paint", {}).get(color)
             if not (isinstance(value, list) and value[:2] == ["match", ["get", field]]):
                 errors.append(f"styles/{name} {layer['id']}: {color} is not a match on {field}")
                 continue
