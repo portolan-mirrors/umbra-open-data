@@ -2,15 +2,21 @@
   "type": "Catalog",
   "stac_version": "1.1.0",
   "stac_extensions": [
-    "https://schemas.portolan-sdi.org/portolan/v0.2.0/schema.json"
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
+    "https://stac-extensions.github.io/contacts/v1.0.0/schema.json"
   ],
-  "id": "example-catalog",
-  "title": "Example Catalog",
-  "description": "TODO(setup): one or two sentences saying what this catalog holds, who produced the data, and who it is for. A person and an agent both read this first.",
+  "id": "umbra-open-data",
+  "title": "Umbra Open SAR Data",
+  "description": "Every collect in the Umbra Open Data Program bucket on AWS, from January 2023 on and synced daily, as one STAC collection with one item per collect and a stac-geoparquet item index. Umbra Space publishes X-band spotlight synthetic aperture radar (SAR) imagery at resolutions down to about 25 cm under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each item links the collect's GEC cloud-optimized GeoTIFF and its SICD, SIDD and CPHD products in place on AWS; this mirror copies no imagery. It covers the collects the publisher's own static STAC tree leaves out. Read the [agent guide](AGENTS.md) before querying.",
   "links": [
     {
       "rel": "root",
       "href": "./catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "self",
+      "href": "https://data.source.coop/portolan-mirrors/umbra-open-data/catalog.json",
       "type": "application/json"
     },
     {
@@ -26,14 +32,55 @@
       "title": "Catalog agent guide"
     },
     {
+      "rel": "child",
+      "href": "./umbra-sar/collection.json",
+      "type": "application/json",
+      "title": "Umbra SAR collects"
+    },
+    {
+      "rel": "license",
+      "href": "https://creativecommons.org/licenses/by/4.0/",
+      "type": "text/html",
+      "title": "Creative Commons Attribution 4.0 International"
+    },
+    {
+      "rel": "alternate",
+      "href": "https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/umbra-open-data/catalog.json",
+      "type": "text/html",
+      "title": "Open in the data browser"
+    },
+    {
       "rel": "vcs",
-      "href": "https://github.com/TODO(setup)",
+      "href": "https://github.com/portolan-mirrors/umbra-open-data",
+      "type": "text/html",
       "title": "Source repository"
     },
     {
       "rel": "issues",
-      "href": "https://github.com/TODO(setup)/issues",
-      "title": "Issue tracker"
+      "href": "https://github.com/portolan-mirrors/umbra-open-data/issues",
+      "type": "text/html",
+      "title": "Report a problem"
+    },
+    {
+      "rel": "about",
+      "href": "https://source.coop/portolan-mirrors/umbra-open-data",
+      "type": "text/html",
+      "title": "Hosting repository on Source Cooperative"
     }
-  ]
+  ],
+  "contacts": [
+    {
+      "name": "Portolan Mirrors",
+      "organization": "Portolan Mirrors",
+      "roles": [
+        "maintainer"
+      ],
+      "emails": [
+        {
+          "value": "nissim@radiant.earth"
+        }
+      ]
+    }
+  ],
+  "updated": "2026-12-24T17:11:49Z"
 }

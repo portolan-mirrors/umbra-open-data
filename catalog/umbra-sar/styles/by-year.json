@@ -1,0 +1,121 @@
+{
+  "version": 8,
+  "name": "Umbra collects by year",
+  "metadata": {
+    "portolan:collection": "umbra-sar"
+  },
+  "sources": {
+    "collects": {
+      "type": "vector",
+      "url": "pmtiles://../footprints.pmtiles",
+      "attribution": "SAR data © Umbra Lab, Inc. (CC BY 4.0)"
+    }
+  },
+  "layers": [
+    {
+      "id": "collect-points",
+      "type": "circle",
+      "source": "collects",
+      "source-layer": "collect_centroids",
+      "maxzoom": 7,
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "year"
+          ],
+          2023,
+          "#4c6ef5",
+          2024,
+          "#12b886",
+          2025,
+          "#f59f00",
+          2026,
+          "#e03131",
+          "#adb5bd"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          2.5,
+          6,
+          4.5
+        ],
+        "circle-stroke-color": "#1b1b1b",
+        "circle-stroke-width": 0.4,
+        "circle-opacity": 0.85
+      }
+    },
+    {
+      "id": "collect-footprints",
+      "type": "fill",
+      "source": "collects",
+      "source-layer": "collects",
+      "minzoom": 6,
+      "paint": {
+        "fill-color": [
+          "match",
+          [
+            "get",
+            "year"
+          ],
+          2023,
+          "#4c6ef5",
+          2024,
+          "#12b886",
+          2025,
+          "#f59f00",
+          2026,
+          "#e03131",
+          "#adb5bd"
+        ],
+        "fill-opacity": 0.35
+      }
+    },
+    {
+      "id": "collect-outlines",
+      "type": "line",
+      "source": "collects",
+      "source-layer": "collects",
+      "minzoom": 6,
+      "paint": {
+        "line-color": [
+          "match",
+          [
+            "get",
+            "year"
+          ],
+          2023,
+          "#4c6ef5",
+          2024,
+          "#12b886",
+          2025,
+          "#f59f00",
+          2026,
+          "#e03131",
+          "#adb5bd"
+        ],
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          6,
+          0.6,
+          12,
+          1.6
+        ]
+      }
+    }
+  ]
+}

@@ -35,6 +35,23 @@ jobs:
           python -m pip install pyflakes
           pyflakes tools/*.py tests/*.py
 
+      - name: Unit tests of the index builder
+        run: |
+          python -m pip install uv
+          uv run --no-project --python 3.13 --with shapely --with pyarrow --with boto3 \
+            python tests/test_build_index.py
+
+      # The year and month subcatalogs and the item JSON are generated and not
+      # tracked. Rebuild them from the published item index, so the gates read
+      # the same tree readers see. assemble.py rewrites the tracked
+      # collection.json fields it owns; git diff fails the job if they drift.
+      - name: Rebuild the generated subcatalogs from the published index
+        run: |
+          python -m pip install uv
+          uv run --no-project --python 3.13 --with 'rustac>=0.9,<0.10' \
+            python tools/assemble.py --from-published
+          git diff --exit-code -- catalog/
+
       # CI_LIGHT exempts asset hrefs with a data suffix from the link check.
       # The checkout holds the metadata and not the bytes. Structural links
       # and every non-data asset still resolve. Leave it unset locally.

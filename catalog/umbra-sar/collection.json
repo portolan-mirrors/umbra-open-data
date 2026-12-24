@@ -1,0 +1,452 @@
+{
+  "type": "Collection",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
+    "https://stac-extensions.github.io/item-assets/v1.0.0/schema.json",
+    "https://stac-extensions.github.io/contacts/v1.0.0/schema.json",
+    "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json",
+    "https://stac-extensions.github.io/table/v1.2.0/schema.json"
+  ],
+  "id": "umbra-sar",
+  "title": "Umbra SAR collects",
+  "description": "One STAC item per collect in the [Umbra Open Data Program](https://umbra.space/open-data) bucket on AWS, from January 2023 on, kept current by a daily sync: X-band synthetic aperture radar, almost all spotlight, at resolutions down to a few tens of centimetres. Each item links the collect's GEC cloud-optimized GeoTIFF and its SICD, SIDD, CPHD and CSI products in place in Umbra's public bucket; nothing is copied. A collect Umbra published in more than one folder is one item. Query `items.parquet`, the stac-geoparquet index of every item, rather than the item JSON. Read the [agent guide](AGENTS.md) for the columns and the traps.",
+  "keywords": [
+    "synthetic aperture radar",
+    "SAR",
+    "X-band",
+    "spotlight",
+    "Umbra",
+    "GEC",
+    "SICD",
+    "SIDD",
+    "CPHD",
+    "time series",
+    "AWS Open Data"
+  ],
+  "license": "CC-BY-4.0",
+  "providers": [
+    {
+      "name": "Umbra Lab, Inc. (Umbra Space)",
+      "roles": [
+        "producer",
+        "processor",
+        "licensor"
+      ],
+      "url": "https://umbra.space/open-data",
+      "description": "Operates the Umbra SAR constellation, processes every product and publishes the Open Data Program bucket on AWS."
+    },
+    {
+      "name": "Portolan Mirrors",
+      "roles": [
+        "host"
+      ],
+      "url": "https://source.coop/portolan-mirrors/umbra-open-data",
+      "email": "nissim@radiant.earth",
+      "description": "Maintains this mirror's STAC items, item index and documentation. The imagery stays in Umbra's bucket."
+    }
+  ],
+  "contacts": [
+    {
+      "name": "Portolan Mirrors",
+      "organization": "Portolan Mirrors",
+      "roles": [
+        "maintainer"
+      ],
+      "emails": [
+        {
+          "value": "nissim@radiant.earth"
+        }
+      ]
+    }
+  ],
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -179.05280278871217,
+          -78.82238304180152,
+          179.91523083458148,
+          77.15990810674089
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "2023-01-16T19:37:57.965Z",
+          "2048-09-30T16:43:47.199Z"
+        ]
+      ]
+    }
+  },
+  "summaries": {
+    "constellation": [
+      "umbra"
+    ],
+    "platform": [
+      "umbra-04",
+      "umbra-05",
+      "umbra-06",
+      "umbra-07",
+      "umbra-08",
+      "umbra-09",
+      "umbra-10",
+      "umbra-12"
+    ],
+    "instruments": [
+      "sar"
+    ],
+    "sar:instrument_mode": [
+      "SPOTLIGHT",
+      "STRIPMAP"
+    ],
+    "sar:frequency_band": [
+      "X"
+    ],
+    "sar:product_type": [
+      "GEC",
+      "SICD"
+    ],
+    "sar:polarizations": [
+      "HH",
+      "VV"
+    ],
+    "sar:observation_direction": [
+      "left",
+      "right"
+    ],
+    "sat:orbit_state": [
+      "ascending",
+      "descending"
+    ],
+    "sar:resolution_range": {
+      "minimum": 0.1277,
+      "maximum": 2.633
+    },
+    "sar:resolution_azimuth": {
+      "minimum": 0.0239,
+      "maximum": 2.633
+    },
+    "view:incidence_angle": {
+      "minimum": 9.7901,
+      "maximum": 79.7553
+    },
+    "uod:location": [
+      "open-data",
+      "sar-data/task-data",
+      "sar-data/tasks"
+    ]
+  },
+  "item_assets": {
+    "gec": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "data"
+      ],
+      "title": "GEC (COG)",
+      "description": "Geo-Ellipsoid Corrected (GEC) GeoTIFF: Umbra's detected (amplitude) image, projected to a surface at constant height above the WGS 84 ellipsoid. Sampled files are cloud-optimized."
+    },
+    "sicd": {
+      "type": "application/vnd.nitf",
+      "roles": [
+        "data"
+      ],
+      "title": "SICD (NITF)",
+      "description": "Sensor Independent Complex Data: the complex image with its phase, in the NGA SICD standard, in a NITF container."
+    },
+    "sidd": {
+      "type": "application/vnd.nitf",
+      "roles": [
+        "data"
+      ],
+      "title": "SIDD (NITF)",
+      "description": "Sensor Independent Derived Data: a derived (detected) image product in the NGA SIDD standard, in a NITF container."
+    },
+    "cphd": {
+      "type": "application/octet-stream",
+      "roles": [
+        "data"
+      ],
+      "title": "CPHD",
+      "description": "Compensated Phase History Data, the raw phase history before image formation ([NGA standard](https://nsgreg.nga.mil/doc/view?i=4638))."
+    },
+    "csi": {
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": [
+        "data"
+      ],
+      "title": "CSI (COG)",
+      "description": "Color Sub-Aperture Image: three sub-aperture images combined into one RGB cloud-optimized GeoTIFF that shows dynamic scene content over the collection."
+    },
+    "csi-sidd": {
+      "type": "application/vnd.nitf",
+      "roles": [
+        "data"
+      ],
+      "title": "CSI SIDD (NITF)",
+      "description": "The Color Subaperture Image as SIDD, in a NITF container."
+    },
+    "di-gif": {
+      "type": "image/gif",
+      "roles": [
+        "visual"
+      ],
+      "title": "DI-GIF",
+      "description": "Animated GIF that Umbra ships with a few collects under the name DI-GIF. Umbra's product guide does not document it."
+    },
+    "metadata": {
+      "type": "application/json",
+      "roles": [
+        "metadata"
+      ],
+      "title": "Umbra extended metadata",
+      "description": "Umbra's per-collect metadata ([schema](https://docs.canopy.umbra.space/reference/get_schema))."
+    },
+    "umbra-stac": {
+      "type": "application/geo+json",
+      "roles": [
+        "metadata"
+      ],
+      "title": "Umbra STAC item",
+      "description": "The STAC item Umbra ships beside the products. Its asset hrefs point at Umbra's internal buckets."
+    },
+    "processor-summary": {
+      "type": "application/json",
+      "roles": [
+        "metadata"
+      ],
+      "title": "Umbra processor summary",
+      "description": "Processor quality and geometry summary that Umbra ships with a few collects."
+    }
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "../catalog.json",
+      "type": "application/json",
+      "title": "Umbra Open SAR Data"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json",
+      "title": "Umbra Open SAR Data"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "Collection README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Collection agent guide"
+    },
+    {
+      "rel": "license",
+      "href": "https://creativecommons.org/licenses/by/4.0/",
+      "type": "text/html",
+      "title": "Creative Commons Attribution 4.0 International"
+    },
+    {
+      "rel": "license",
+      "href": "https://help.umbra.space/product-guide/customer-support/licensing-and-attribution",
+      "type": "text/html",
+      "title": "Umbra licensing and attribution"
+    },
+    {
+      "rel": "via",
+      "href": "https://registry.opendata.aws/umbra-open-data/",
+      "type": "text/html",
+      "title": "Umbra SAR Open Data on the Registry of Open Data on AWS"
+    },
+    {
+      "rel": "canonical",
+      "href": "https://s3.us-west-2.amazonaws.com/umbra-open-data-catalog/stac/catalog.json",
+      "type": "application/json",
+      "title": "Umbra's own static STAC catalog (partial: links 2024 and 2025 only)"
+    },
+    {
+      "rel": "cite-as",
+      "href": "https://umbra.space/open-data",
+      "type": "text/html",
+      "title": "Umbra Open Data Program"
+    },
+    {
+      "rel": "pmtiles",
+      "href": "./footprints.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "Collect footprints and points, PMTiles",
+      "pmtiles:layers": [
+        "collects",
+        "collect_centroids"
+      ]
+    },
+    {
+      "rel": "child",
+      "href": "./2023/catalog.json",
+      "type": "application/json",
+      "title": "2023 (3,221 collects)"
+    },
+    {
+      "rel": "child",
+      "href": "./2024/catalog.json",
+      "type": "application/json",
+      "title": "2024 (4,130 collects)"
+    },
+    {
+      "rel": "child",
+      "href": "./2025/catalog.json",
+      "type": "application/json",
+      "title": "2025 (3,722 collects)"
+    },
+    {
+      "rel": "child",
+      "href": "./2026/catalog.json",
+      "type": "application/json",
+      "title": "2026 (711 collects)"
+    },
+    {
+      "rel": "alternate",
+      "href": "https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/umbra-open-data/umbra-sar/collection.json",
+      "type": "text/html",
+      "title": "Open in the data browser"
+    },
+    {
+      "rel": "vcs",
+      "href": "https://github.com/portolan-mirrors/umbra-open-data",
+      "type": "text/html",
+      "title": "Source repository"
+    },
+    {
+      "rel": "issues",
+      "href": "https://github.com/portolan-mirrors/umbra-open-data/issues",
+      "type": "text/html",
+      "title": "Report a problem"
+    },
+    {
+      "rel": "about",
+      "href": "https://source.coop/portolan-mirrors/umbra-open-data",
+      "type": "text/html",
+      "title": "Hosting repository on Source Cooperative"
+    }
+  ],
+  "assets": {
+    "items": {
+      "href": "./items.parquet",
+      "type": "application/vnd.apache.parquet",
+      "roles": [
+        "collection-mirror"
+      ],
+      "title": "Item index (stac-geoparquet)",
+      "description": "Every item of this collection, one row per collect, in stac-geoparquet. Query this file rather than crawling the item JSON."
+    },
+    "footprints-geoparquet": {
+      "href": "./footprints.parquet",
+      "type": "application/vnd.apache.parquet",
+      "roles": [
+        "data"
+      ],
+      "title": "Collect footprints, GeoParquet (one row per collect)",
+      "description": "A flat table of the collect footprints that the PMTiles render, derived from the item index: one polygon per collect with its id, year, start, mode, platform, site, finest resolution and GEC URL. Use items.parquet for the full item metadata.",
+      "table:primary_geometry": "geometry",
+      "table:columns": [
+        {
+          "name": "id",
+          "type": "string",
+          "description": "Item id: the collect's file stem, <start YYYY-MM-DD-HH-MM-SS>_<UMBRA-NN>. Joins to items.parquet id."
+        },
+        {
+          "name": "year",
+          "type": "int32",
+          "description": "Year of the collect start, UTC."
+        },
+        {
+          "name": "start",
+          "type": "string",
+          "description": "Collect start, UTC, ISO 8601 with milliseconds (the item's datetime)."
+        },
+        {
+          "name": "mode",
+          "type": "string",
+          "description": "sar:instrument_mode: SPOTLIGHT or STRIPMAP."
+        },
+        {
+          "name": "platform",
+          "type": "string",
+          "description": "Satellite, umbra-04 to umbra-12."
+        },
+        {
+          "name": "site",
+          "type": "string",
+          "description": "uod:site: the folder name under sar-data/tasks/, null when the collect is only under sar-data/task-data/ or open-data/."
+        },
+        {
+          "name": "res_m",
+          "type": "double",
+          "description": "The finer of sar:resolution_range and sar:resolution_azimuth, in metres, rounded to 1 mm. Null where the metadata gives no resolution."
+        },
+        {
+          "name": "gec",
+          "type": "string",
+          "description": "HTTPS URL of the collect's GEC cloud-optimized GeoTIFF in Umbra's bucket."
+        },
+        {
+          "name": "geometry",
+          "type": "geometry",
+          "description": "Collect footprint polygon, WGS 84 longitude and latitude."
+        },
+        {
+          "name": "bbox",
+          "type": "struct",
+          "description": "Footprint bounding box (xmin, ymin, xmax, ymax), the GeoParquet covering column."
+        }
+      ]
+    },
+    "footprints": {
+      "href": "./footprints.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "roles": [
+        "visual"
+      ],
+      "title": "Collect footprints and points, PMTiles (layers: collects, collect_centroids)",
+      "description": "Vector tiles built from the item index: one footprint polygon per collect from zoom 6, and one point per collect at every zoom.",
+      "pmtiles:layers": [
+        "collects",
+        "collect_centroids"
+      ]
+    },
+    "style-by-year": {
+      "href": "./styles/by-year.json",
+      "type": "application/vnd.mapbox.style+json",
+      "roles": [
+        "style",
+        "default"
+      ],
+      "title": "Collects by year",
+      "description": "Points, then footprints from zoom 6, colored by the year the collect started: blue 2023, green 2024, amber 2025, red 2026. Sites Umbra revisits show as stacked footprints of several colors."
+    },
+    "style-by-resolution": {
+      "href": "./styles/by-resolution.json",
+      "type": "application/vnd.mapbox.style+json",
+      "roles": [
+        "style"
+      ],
+      "title": "Collects by finest resolution",
+      "description": "Colored by `res_m`, the finer of the item's `sar:resolution_range` and `sar:resolution_azimuth`: violet under 0.2 m, blue 0.2 to 0.4 m, green 0.4 to 0.75 m, orange 0.75 m and coarser, grey where the metadata gives no resolution."
+    },
+    "thumbnail": {
+      "href": "./thumbnail.png",
+      "type": "image/png",
+      "roles": [
+        "thumbnail"
+      ],
+      "title": "Collect locations by year",
+      "description": "Every collect as a point, colored by year (the default style), over the Esri World Light Gray Canvas basemap."
+    }
+  },
+  "updated": "2026-12-24T17:11:49Z"
+}

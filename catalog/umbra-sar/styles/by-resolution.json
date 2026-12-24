@@ -1,0 +1,133 @@
+{
+  "version": 8,
+  "name": "Umbra collects by finest resolution",
+  "metadata": {
+    "portolan:collection": "umbra-sar"
+  },
+  "sources": {
+    "collects": {
+      "type": "vector",
+      "url": "pmtiles://../footprints.pmtiles",
+      "attribution": "SAR data \u00a9 Umbra Lab, Inc. (CC BY 4.0)"
+    }
+  },
+  "layers": [
+    {
+      "id": "collect-points",
+      "type": "circle",
+      "source": "collects",
+      "source-layer": "collect_centroids",
+      "maxzoom": 7,
+      "paint": {
+        "circle-color": [
+          "step",
+          [
+            "coalesce",
+            [
+              "get",
+              "res_m"
+            ],
+            99
+          ],
+          "#7048e8",
+          0.2,
+          "#1c7ed6",
+          0.4,
+          "#37b24d",
+          0.75,
+          "#f08c00",
+          5,
+          "#adb5bd"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          2.5,
+          6,
+          4.5
+        ],
+        "circle-stroke-color": "#1b1b1b",
+        "circle-stroke-width": 0.4,
+        "circle-opacity": 0.85
+      }
+    },
+    {
+      "id": "collect-footprints",
+      "type": "fill",
+      "source": "collects",
+      "source-layer": "collects",
+      "minzoom": 6,
+      "paint": {
+        "fill-color": [
+          "step",
+          [
+            "coalesce",
+            [
+              "get",
+              "res_m"
+            ],
+            99
+          ],
+          "#7048e8",
+          0.2,
+          "#1c7ed6",
+          0.4,
+          "#37b24d",
+          0.75,
+          "#f08c00",
+          5,
+          "#adb5bd"
+        ],
+        "fill-opacity": 0.35
+      }
+    },
+    {
+      "id": "collect-outlines",
+      "type": "line",
+      "source": "collects",
+      "source-layer": "collects",
+      "minzoom": 6,
+      "paint": {
+        "line-color": [
+          "step",
+          [
+            "coalesce",
+            [
+              "get",
+              "res_m"
+            ],
+            99
+          ],
+          "#7048e8",
+          0.2,
+          "#1c7ed6",
+          0.4,
+          "#37b24d",
+          0.75,
+          "#f08c00",
+          5,
+          "#adb5bd"
+        ],
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          6,
+          0.6,
+          12,
+          1.6
+        ]
+      }
+    }
+  ]
+}

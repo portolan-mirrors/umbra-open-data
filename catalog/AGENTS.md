@@ -1,37 +1,55 @@
-# AGENTS.md — Example Catalog
+# AGENTS.md: Umbra Open SAR Data
 
 Guidance for AI agents and automated clients working with this catalog.
 
 **One rule survives every edit to this file.** Every claim here is either quoted
 from a source or measured from the data. If you cannot point at where a fact
-came from, it does not belong in this file. An agent acting on an invented join
-key or an invented column name produces a confident wrong answer, and nothing
-downstream catches it.
+came from, it does not belong in this file.
 
 ## What this catalog holds
 
-TODO(setup): the collections, and what each one covers. Name the public root
-URL so a client that arrived here by another route can orient itself.
+The root is `https://data.source.coop/portolan-mirrors/umbra-open-data/catalog.json`.
+It has one collection, `umbra-sar`, at `umbra-sar/collection.json`. The collection
+has one STAC item per Umbra collect. The items sit in year subcatalogs
+(`umbra-sar/2025/catalog.json`) and month subcatalogs
+(`umbra-sar/2025/2025-06/catalog.json`). Those subcatalogs only make the items
+browsable. They hold no data of their own.
+
+The imagery is not in this catalog's bucket. Every data asset href points at the
+public AWS bucket `umbra-open-data-catalog` (`us-west-2`), which serves range
+requests and CORS to any origin.
 
 ## How to read it
 
-TODO(setup): one worked query per format you publish, each one run against the
-published files before it was written down.
+Do not crawl the item JSON. Query the item index, which has one row per item and
+every item field:
+
+```sql
+SELECT year(datetime) AS year, count(*) AS collects
+FROM read_parquet('https://data.source.coop/portolan-mirrors/umbra-open-data/umbra-sar/items.parquet')
+GROUP BY 1
+ORDER BY 1;
+```
+
+The [collection agent guide](umbra-sar/AGENTS.md) documents the columns, the
+asset keys, the duplicate rule, and the traps.
 
 ## Join keys
 
-TODO(setup): the columns that join collections to each other, and their types.
-State which side is unique. If no two collections join, say that instead.
+There is one collection, so nothing joins inside the catalog. To join to Umbra's
+own metadata, use `umbra:collect_id` (Umbra's collect UUID, unique per item where
+it is present) and `umbra:task_id` (Umbra's tasking request, shared by the collects
+of a task).
 
 ## Quirks that produce silently wrong answers
 
-TODO(setup): the traps. A projection that is not WGS84, so lengths come out in
-feet. A column whose name differs from the one the source documentation uses. A
-category field with inconsistent casing. A geometry column that GDAL names
-`geometry_bbox` where the query you copied says `bbox`. These are the entries
-that earn this file, so write them as you find them.
+- A collect that Umbra published in two or three folders is **one** item. Do not
+  add `uod:copies` into a count of collects. See the collection guide.
+- `datetime` is the collect start, in UTC. A collect near midnight belongs to the
+  day it started.
 
 ## Structure
 
-Assets and structural links resolve relative to the object that carries them.
-Catalogs here carry no `self` link, so a client tracks its own location.
+Structural links are relative. The root carries an absolute `self` link to its
+published URL. Asset hrefs to the imagery are absolute HTTPS URLs on
+`umbra-open-data-catalog.s3.us-west-2.amazonaws.com`.
