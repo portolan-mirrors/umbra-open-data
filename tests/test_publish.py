@@ -237,7 +237,9 @@ else:
             "[profile a-profile]\nregion = eu-west-1\n",
         )
         os.environ["AWS_CONFIG_FILE"] = str(conf)
-        os.environ.pop("AWS_PROFILE", None)
+        saved = {k: os.environ.pop(k, None) for k in (
+            "AWS_PROFILE", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
+            "AWS_SESSION_TOKEN", "AWS_REGION", "AWS_DEFAULT_REGION")}
 
         named = aws_session({"profile": "a-profile", "region": "us-west-2"})
         check(named.profile_name == "a-profile", "profile reaches the session")
@@ -254,6 +256,16 @@ else:
 
         empty = aws_session({"profile": "", "region": ""})
         check(empty.profile_name == "default", "an empty profile is no profile")
+
+        # CI: assumed-role credentials in the environment win over a profile
+        os.environ["AWS_ACCESS_KEY_ID"] = "AKIAFAKE"
+        os.environ["AWS_SECRET_ACCESS_KEY"] = "fake"
+        env = aws_session({"profile": "a-profile", "region": "us-west-2"})
+        check(env.profile_name == "default", "environment credentials override the profile")
+        for k, v in saved.items():
+            os.environ.pop(k, None)
+            if v is not None:
+                os.environ[k] = v
 
 # Reporting happens once, at the very end of the file, so every check below
 # is covered too.
@@ -366,6 +378,67 @@ with tempfile.TemporaryDirectory() as tmp:
     with redirect_stdout(out), redirect_stderr(err):
         failed = upload_all(sess, "a-bucket", one)
     check(failed == ["p/r.json"], "a persistent 524 eventually gives up")
+
+# boto3 wraps the ClientError of a failed upload in S3UploadFailedError,
+# which carries no response; the status must be read from the cause.
+class S3UploadFailedError(Exception):
+    pass
+
+
+def wrapped(code):
+    try:
+        try:
+            raise Boom(code)
+        except Boom as inner:
+            raise S3UploadFailedError("upload failed") from inner
+    except S3UploadFailedError as outer:
+        return outer
+
+
+check(status_of(wrapped(524)) == 524, "status_of reads a wrapped status")
+check(is_transient(wrapped(524)), "a wrapped 524 is transient")
+check(not is_transient(wrapped(403)), "a wrapped 403 is not transient")
+
+with tempfile.TemporaryDirectory() as tmp:
+    one = [Upload(write(Path(tmp) / "r.json"), "p/r.json", "application/json")]
+    sess = FlakySession(wrapped(524), 2)
+    with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+        failed = upload_all(sess, "a-bucket", one)
+    check(failed == [], "a file whose upload fails with a wrapped 524 is retried")
+
+
+# --- the gateway (--via-proxy) -------------------------------------------
+from publish import PROXY_ENDPOINT, s3_client, via_proxy  # noqa: E402
+
+
+class RecordingSession:
+    def __init__(self):
+        self.kwargs = []
+
+    def client(self, name, **kwargs):
+        self.kwargs.append(kwargs)
+        return FakeClient([], None)
+
+
+direct = {"write_prefix": "s3://us-west-2.opendata.source.coop/acct/product",
+          "region": "us-west-2", "profile": "p"}
+proxied = via_proxy(direct)
+check(proxied["write_prefix"] == "s3://acct/product", "the gateway names the account as the bucket")
+check(proxied["endpoint_url"] == PROXY_ENDPOINT, "the gateway endpoint is set")
+check(not proxied["profile"], "the gateway ignores the configured profile")
+check(direct["write_prefix"].endswith("/acct/product"), "via_proxy leaves the config unchanged")
+rs = RecordingSession()
+s3_client(rs, proxied)
+s3_client(rs, direct)
+check(rs.kwargs[0].get("endpoint_url") == PROXY_ENDPOINT, "the proxied client targets the gateway")
+check("endpoint_url" not in rs.kwargs[1], "the direct client targets AWS S3")
+with tempfile.TemporaryDirectory() as tmp:
+    base = Path(tmp)
+    write(base / "catalog" / "catalog.json")
+    keys_direct = [u.key for u in collect_uploads(dict(direct, publish_dir="catalog"), base)]
+    keys_proxy = [u.key for u in collect_uploads(dict(proxied, publish_dir="catalog"), base)]
+    check(keys_direct == ["acct/product/catalog.json"], f"direct key, got {keys_direct}")
+    check(keys_proxy == ["product/catalog.json"], f"proxied key, got {keys_proxy}")
 
 if errors:
     print("\n".join(f"error  {e}" for e in errors))

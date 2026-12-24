@@ -291,16 +291,34 @@ def s3_client(session, config: dict[str, str]):
     return session.client("s3", **kwargs)
 
 
+def exception_chain(exc):
+    """exc and the exceptions it wraps.
+
+    boto3's upload_file wraps a ClientError in S3UploadFailedError, which has
+    no response of its own, so the status sits on the chained cause.
+    """
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        yield exc
+        exc = exc.__cause__ or exc.__context__
+
+
 def status_of(exc) -> int | None:
-    meta = getattr(exc, "response", None) or {}
-    return (meta.get("ResponseMetadata") or {}).get("HTTPStatusCode")
+    for e in exception_chain(exc):
+        meta = getattr(e, "response", None) or {}
+        status = (meta.get("ResponseMetadata") or {}).get("HTTPStatusCode")
+        if status is not None:
+            return status
+    return None
 
 
 def is_transient(exc) -> bool:
     """Worth another attempt: a gateway status, or a lost connection."""
     if status_of(exc) in RETRY_STATUS:
         return True
-    return any(t.__name__ in RETRY_EXCEPTIONS for t in type(exc).__mro__)
+    return any(t.__name__ in RETRY_EXCEPTIONS
+               for e in exception_chain(exc) for t in type(e).__mro__)
 
 
 def remote_index(
@@ -436,7 +454,7 @@ def main() -> int:
         print("catalog.publish.yaml still carries template values:")
         for value in stale:
             print(f"  {value}")
-        print("\nEdit write_prefix and public_base, then see SETUP.md.")
+        print("\nEdit write_prefix and public_base in catalog.publish.yaml.")
         return 1
 
     bucket, prefix = split_s3_uri(config["write_prefix"])
